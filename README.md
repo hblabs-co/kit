@@ -35,8 +35,8 @@ tied to a data model. Those stay in the app.
 ## Using a module
 
 ```sh
-go get github.com/hblabs-co/kit/core@v0.5.0
-go get github.com/hblabs-co/kit/web@v0.5.0
+go get github.com/hblabs-co/kit/core@v0.6.0
+go get github.com/hblabs-co/kit/web@v0.6.0
 go mod tidy
 ```
 
@@ -412,11 +412,11 @@ Current versions:
 
 | Module | Version |
 |---|---|
-| `core` | `v0.5.0` |
-| `web` | `v0.5.0` |
+| `core` | `v0.6.0` |
+| `web` | `v0.6.0` |
 | `natsx` | `v0.3.0` |
 | `mongo` | `v0.2.0` |
-| `objectstore` | `v0.2.0` |
+| `objectstore` | `v0.3.0` |
 | `observability` | `v0.3.0` |
 | `mail` | `v0.3.0` |
 
