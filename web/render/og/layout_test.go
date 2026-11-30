@@ -302,6 +302,18 @@ func TestWrapLimited_EllipsizesAndBreaksLongWords(t *testing.T) {
 	}
 }
 
+func TestDrawable_DropsMissingGlyphs(t *testing.T) {
+	fonts := Fonts{}
+	face := fonts.face(fonts.body(), 20)
+	if got := truncateLine(face, "\U0001FAA9 Disco\u00a0Bingo \u2728", fixed.I(1000), 0); got != "Disco Bingo" {
+		t.Fatalf("got %q", got)
+	}
+	lines, _ := wrapLimited(face, "\U0001FAA9\U0001FAA9 hi", fixed.I(1000), 2, 0)
+	if len(lines) != 1 || lines[0] != "hi" {
+		t.Fatalf("got %q", lines)
+	}
+}
+
 func TestWrapBalanced_AvoidsOrphans(t *testing.T) {
 	fonts := Fonts{}
 	face := fonts.face(fonts.display(), 60)

@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/image/font"
@@ -163,7 +164,7 @@ func drawTracked(dst *image.RGBA, face font.Face, col color.Color, s string, x, 
 // the text does not fit, the last line ends with an ellipsis and
 // cut=true. maxLines <= 0 means unlimited.
 func wrapLimited(face font.Face, text string, maxWidth fixed.Int26_6, maxLines, tracking int) (lines []string, cut bool) {
-	words := strings.Fields(text)
+	words := strings.Fields(drawable(face, text))
 	if len(words) == 0 {
 		return nil, false
 	}
@@ -232,6 +233,21 @@ func brokeWord(lines []string, text string) bool {
 	return len(strings.Fields(strings.Join(lines, " "))) != len(strings.Fields(text))
 }
 
+// drawable drops the runes face has no glyph for (emoji, variation
+// selectors, scripts the font lacks) so no .notdef boxes are drawn.
+// Whitespace is kept for word breaking.
+func drawable(face font.Face, s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if _, ok := face.GlyphAdvance(r); !ok {
+			return -1
+		}
+		return r
+	}, s)
+}
+
 // fitPrefix returns the longest prefix of s (at least one rune) that
 // fits maxWidth.
 func fitPrefix(face font.Face, s string, maxWidth fixed.Int26_6, tracking int) string {
@@ -269,7 +285,7 @@ func ellipsize(face font.Face, s string, maxWidth fixed.Int26_6, tracking int) s
 
 // truncateLine fits one line into maxWidth, ellipsizing if needed.
 func truncateLine(face font.Face, s string, maxWidth fixed.Int26_6, tracking int) string {
-	s = strings.Join(strings.Fields(s), " ")
+	s = strings.Join(strings.Fields(drawable(face, s)), " ")
 	if measureTracked(face, s, tracking) <= maxWidth {
 		return s
 	}
