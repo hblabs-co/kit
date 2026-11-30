@@ -8,7 +8,6 @@ import (
 	_ "image/jpeg" // register decoders
 	_ "image/png"
 
-	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
@@ -74,8 +73,9 @@ type Prepared struct {
 
 // Prepare checks raw against lim, decodes it, applies the JPEG EXIF
 // orientation and scales it down to at most maxWidth (0 = keep the full
-// size). The scaling happens before the rotation, so only the master is
-// ever held as RGBA.
+// size). The scaling (area averaging, streamed row by row) happens
+// before the rotation, so only the master is ever held as RGBA: a 40 MP
+// JPEG peaks at its decoded YCbCr planes (~60 MB) plus the master.
 func Prepare(raw []byte, lim Limits, maxWidth int) (*Prepared, error) {
 	if lim.MaxBytes > 0 && int64(len(raw)) > lim.MaxBytes {
 		return nil, fmt.Errorf("%w: %d bytes, limit %d", ErrTooLarge, len(raw), lim.MaxBytes)
@@ -120,13 +120,6 @@ func Prepare(raw []byte, lim Limits, maxWidth int) (*Prepared, error) {
 	if o >= 5 {
 		sw, sh = mh, mw
 	}
-	var master image.Image
-	if sw == b.Dx() && sh == b.Dy() {
-		master = src
-	} else {
-		dst := image.NewRGBA(image.Rect(0, 0, sw, sh))
-		draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
-		master = dst
-	}
+	master := Resize(src, sw, sh) // area average: no full-size buffers
 	return &Prepared{Master: Orient(master, o), Width: w, Height: h, Format: format}, nil
 }

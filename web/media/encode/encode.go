@@ -217,18 +217,6 @@ func shortHash(parts ...string) string {
 	return hex.EncodeToString(h[:])[:10]
 }
 
-// Resize scales src to w×h (Catmull-Rom); src itself when it already
-// has that size.
-func Resize(src image.Image, w, h int) image.Image {
-	b := src.Bounds()
-	if b.Dx() == w && b.Dy() == h {
-		return src
-	}
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
-	return dst
-}
-
 // ShareCard crops src to the w:h aspect (horizontally centred,
 // vertically biased upwards: faces and stage banners sit in the upper
 // third far more often than the lower), scales it to w×h and encodes
@@ -244,8 +232,17 @@ func ShareCard(src image.Image, w, h, quality int) ([]byte, error) {
 	}
 	x0 := b.Min.X + (b.Dx()-cw)/2
 	y0 := b.Min.Y + (b.Dy()-ch)/3
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, image.Rect(x0, y0, x0+cw, y0+ch), draw.Src, nil)
+	crop := image.Rect(x0, y0, x0+cw, y0+ch)
+	var dst image.Image
+	if sub, ok := src.(interface {
+		SubImage(image.Rectangle) image.Image
+	}); ok && cw >= w && ch >= h {
+		dst = Downscale(sub.SubImage(crop), w, h)
+	} else {
+		d := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.CatmullRom.Scale(d, d.Bounds(), src, crop, draw.Src, nil)
+		dst = d
+	}
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: quality}); err != nil {
 		return nil, err
