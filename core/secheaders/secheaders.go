@@ -20,7 +20,8 @@
 // CSP is the most opinionated default and the most likely to need
 // per-app tuning. The default allows inline `<style>` and `<script>`
 // blocks (the landing/launch sites have both) but blocks framing,
-// plugins, and base-uri hijacking. While iterating on CSP in
+// plugins, and base-uri hijacking (Options.FrameAncestors opens
+// framing up, e.g. to 'self' for a same-origin preview). While iterating on CSP in
 // production set Options.ReportOnly = true to switch to
 // Content-Security-Policy-Report-Only — same headers, no enforcement,
 // browser logs violations to the console (or to a report-uri if you
@@ -119,6 +120,20 @@ type Options struct {
 	//
 	// Same source-expression grammar as AdditionalImgSrc.
 	AdditionalFrameSrc []string
+
+	// FrameAncestors, when non-empty, replaces the source list of the
+	// CSP `frame-ancestors` directive (the default policy says
+	// 'none': no one may frame the page). Use it to let a page be
+	// embedded, typically ["'self'"] so a same-origin editor can
+	// show the site in a preview <iframe>. Same source-expression
+	// grammar as AdditionalImgSrc.
+	//
+	// Unless FrameOptions is set explicitly, X-Frame-Options follows
+	// suit: ["'none'"] keeps DENY, ["'self'"] gives SAMEORIGIN, and
+	// any list naming other origins drops the header (it cannot
+	// express an allow-list; every current browser obeys
+	// frame-ancestors instead).
+	FrameAncestors []string
 }
 
 // Middleware returns a function that wraps an http.Handler with the
@@ -129,7 +144,7 @@ type Options struct {
 func Middleware(opts Options) func(http.Handler) http.Handler {
 	hsts := pick(opts.HSTS, DefaultHSTS, opts.DisableHSTS)
 	cto := pick(opts.ContentTypeOptions, DefaultContentTypeOptions, opts.DisableContentTypeOptions)
-	frame := pick(opts.FrameOptions, DefaultFrameOptions, opts.DisableFrameOptions)
+	frame := pick(opts.FrameOptions, frameOptionsFor(opts.FrameAncestors), opts.DisableFrameOptions)
 	ref := pick(opts.ReferrerPolicy, DefaultReferrerPolicy, opts.DisableReferrerPolicy)
 	perms := pick(opts.PermissionsPolicy, DefaultPermissionsPolicy, opts.DisablePermissionsPolicy)
 	csp := pick(opts.ContentSecurityPolicy, DefaultCSP, opts.DisableContentSecurityPolicy)
@@ -138,6 +153,9 @@ func Middleware(opts Options) func(http.Handler) http.Handler {
 	}
 	if csp != "" && len(opts.AdditionalFrameSrc) > 0 {
 		csp = appendFrameSrc(csp, opts.AdditionalFrameSrc)
+	}
+	if csp != "" && len(opts.FrameAncestors) > 0 {
+		csp = setFrameAncestors(csp, opts.FrameAncestors)
 	}
 	cspHeader := constants.HeaderContentSecurityPolicy
 	if opts.ReportOnly {
@@ -224,4 +242,37 @@ func appendFrameSrc(csp string, hosts []string) string {
 		}
 	}
 	return "frame-src 'self' " + extra + "; " + csp
+}
+
+// frameOptionsFor is the X-Frame-Options default matching a
+// FrameAncestors list: DENY when unset or 'none', SAMEORIGIN for
+// 'self' alone, "" (no header) when other origins are allowed.
+func frameOptionsFor(ancestors []string) string {
+	switch {
+	case len(ancestors) == 0:
+		return DefaultFrameOptions
+	case len(ancestors) == 1 && ancestors[0] == "'none'":
+		return "DENY"
+	case len(ancestors) == 1 && ancestors[0] == "'self'":
+		return "SAMEORIGIN"
+	default:
+		return ""
+	}
+}
+
+// setFrameAncestors replaces the source list of the `frame-ancestors`
+// directive of csp, keeping every other directive verbatim. When csp
+// has no such directive, one is appended.
+func setFrameAncestors(csp string, sources []string) string {
+	directive := "frame-ancestors " + strings.Join(sources, " ")
+	parts := strings.Split(csp, ";")
+	for i, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed == "frame-ancestors" || strings.HasPrefix(trimmed, "frame-ancestors ") {
+			lead := p[:len(p)-len(strings.TrimLeft(p, " \t"))]
+			parts[i] = lead + directive
+			return strings.Join(parts, ";")
+		}
+	}
+	return strings.TrimRight(csp, "; \t") + "; " + directive
 }

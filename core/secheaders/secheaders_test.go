@@ -246,3 +246,63 @@ func serve(t *testing.T, opts Options, handler http.Handler) *httptest.ResponseR
 var ok = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 })
+
+// TestMiddleware_FrameAncestors covers the opt-in framing switch:
+// the CSP directive is rewritten in place and X-Frame-Options follows
+// unless set explicitly.
+func TestMiddleware_FrameAncestors(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	cases := []struct {
+		name      string
+		opts      Options
+		wantXFO   string
+		wantFA    string
+		wantNoXFO bool
+	}{
+		{name: "default", opts: Options{}, wantXFO: "DENY", wantFA: "frame-ancestors 'none'"},
+		{name: "self", opts: Options{FrameAncestors: []string{"'self'"}}, wantXFO: "SAMEORIGIN", wantFA: "frame-ancestors 'self'"},
+		{name: "none", opts: Options{FrameAncestors: []string{"'none'"}}, wantXFO: "DENY", wantFA: "frame-ancestors 'none'"},
+		{name: "origins", opts: Options{FrameAncestors: []string{"'self'", "https://admin.example.com"}},
+			wantNoXFO: true, wantFA: "frame-ancestors 'self' https://admin.example.com"},
+		{name: "explicit XFO wins", opts: Options{FrameAncestors: []string{"'self'"}, FrameOptions: "DENY"},
+			wantXFO: "DENY", wantFA: "frame-ancestors 'self'"},
+		{name: "disabled XFO", opts: Options{FrameAncestors: []string{"'self'"}, DisableFrameOptions: true},
+			wantNoXFO: true, wantFA: "frame-ancestors 'self'"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rec := serve(t, c.opts, ok)
+			xfo, present := rec.Header()["X-Frame-Options"]
+			if c.wantNoXFO {
+				if present {
+					t.Errorf("X-Frame-Options = %q, want absent", xfo)
+				}
+			} else if got := rec.Header().Get("X-Frame-Options"); got != c.wantXFO {
+				t.Errorf("X-Frame-Options = %q, want %q", got, c.wantXFO)
+			}
+			csp := rec.Header().Get("Content-Security-Policy")
+			if strings.Count(csp, "frame-ancestors") != 1 || !strings.Contains(csp, c.wantFA+";") {
+				t.Errorf("CSP = %q, want exactly one %q", csp, c.wantFA)
+			}
+			if !strings.Contains(csp, "base-uri 'none'") {
+				t.Errorf("CSP lost other directives: %q", csp)
+			}
+		})
+	}
+}
+
+// TestSetFrameAncestors covers the splice on a custom policy with and
+// without an existing directive.
+func TestSetFrameAncestors(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"default-src 'self'; frame-ancestors 'none'", "default-src 'self'; frame-ancestors 'self'"},
+		{"default-src 'self'", "default-src 'self'; frame-ancestors 'self'"},
+		{"default-src 'self';", "default-src 'self'; frame-ancestors 'self'"},
+		{"frame-ancestors; img-src 'self'", "frame-ancestors 'self'; img-src 'self'"},
+	}
+	for _, c := range cases {
+		if got := setFrameAncestors(c.in, []string{"'self'"}); got != c.want {
+			t.Errorf("setFrameAncestors(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
