@@ -143,7 +143,7 @@ func filepathAbs(p string) (string, error) {
 func TestFS_ExposesPublicScripts(t *testing.T) {
 	want := map[string][]string{
 		"js/public/theme.js": {"theme-toggle"},
-		"js/public/copy.js":  {".hb-code", "hb-code__copy", "data-copy-label", "data-copied-label"},
+		"js/public/copy.js":  {".hb-code", "hb-code__copy", "data-copy-label", "data-copied-label", "navigator.clipboard", "execCommand", "window.hbCopy"},
 		"js/public/csrf.js":  {"data-csrf-form"},
 		"js/public/carousel.js": {
 			"[data-hb-carousel]", ".hb-carousel__track", ".hb-carousel__dots", "hb-carousel__dot",
@@ -154,7 +154,7 @@ func TestFS_ExposesPublicScripts(t *testing.T) {
 		"js/public/share.js": {
 			"[data-hb-share]", "data-hb-share-copy", "data-hb-share-native", "data-hb-share-status",
 			"data-hb-share-label", "data-copy-label", "data-copied-label", "data-hb-share-ready",
-			"is-copied", "navigator.clipboard", "execCommand", "navigator.share", "window.hbShare",
+			"is-copied", "window.hbCopy", "navigator.share", "window.hbShare",
 		},
 		"js/public/credits.js": {"[data-hb-year]", "getFullYear", "window.hbCredits"},
 		"js/public/icon-picker.js": {

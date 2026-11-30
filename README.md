@@ -166,6 +166,7 @@ uikit.Share(uikit.ShareOptions{
 ```html
 <link rel="stylesheet" href="{{ asset "uikit/css/share.css" }}">
 {{ share … }}  <!-- the template.HTML from uikit.Share -->
+<script src="{{ asset "uikit/js/public/copy.js" }}" defer></script>  <!-- window.hbCopy, before share.js -->
 <script src="{{ asset "uikit/js/public/share.js" }}" defer></script>
 ```
 
@@ -183,8 +184,9 @@ uikit.Share(uikit.ShareOptions{
   `TelegramShareURL()` / `EmailShareURL()` give the bare links.
 - Without JS only the links show; nothing is loaded from WhatsApp or
   Telegram (plain outbound links, `target="_blank" rel="noopener"`).
-  The script reveals the copy button (Clipboard API, then a hidden
-  textarea + `execCommand("copy")`, then `prompt()`) and the native
+  The script reveals the copy button (`window.hbCopy` from `copy.js`:
+  Clipboard API, then a hidden textarea + `execCommand("copy")`; then
+  `prompt()`) and the native
   button when `navigator.share` exists.
 - Copied: the button gets `.is-copied` + `data-copied`, the link icon
   shrinks away and a check draws itself (`pathLength="1"`,
@@ -197,9 +199,9 @@ uikit.Share(uikit.ShareOptions{
   screen-reader text and `title`.
 - Brand glyphs: Lucide has no brand icons, so `uikit.ShareGlyphs`
   carries WhatsApp and Telegram from [Simple Icons](https://simpleicons.org)
-  16.36.0 (CC0 1.0, path data verbatim). `uikit.ShareIcon(name, size)`
-  (`{{ shareIcon "whatsapp" 20 }}` via `uikit.FuncMap`) renders them in
-  `currentColor`.
+  16.36.0 (CC0 1.0, path data verbatim). They are part of
+  `uikit.AllIcons()` / `WithLucide`, so `{{ iconFilled "whatsapp" 20 }}`
+  renders them in `currentColor`.
 
 Theming properties (default in parentheses): `--hb-share-gap` (8px),
 `--hb-share-height` (44px), `--hb-share-padding-inline` (16px),
@@ -323,8 +325,7 @@ is vendored next to the hand-curated `uikit.IconSet`:
 - `uikit.LucideSet` (2,055 icons, same shape as `IconSet`),
   `uikit.LucideAliases` (304 deprecated names → current, e.g.
   `music` → `eighth-notes`), `uikit.LucideVersion`.
-- `uikit.Icon` / `IconStroke` (and the `icon` helper from
-  `uikit.FuncMap`) look in `IconSet` first, then Lucide. Every name
+- `uikit.Icon` / `IconStroke` look in `IconSet` first, then Lucide. Every name
   that rendered before renders the same markup; Lucide only fills
   names that used to render nothing.
 - Sites on `web/site` resolve `{{ icon }}` through `IconCatalog`. To

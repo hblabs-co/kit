@@ -22,14 +22,16 @@
 //       …<span class="hb-share__label">More…</span></button>
 //     <span class="hb-share__status" data-hb-share-status role="status" aria-live="polite"></span>
 //   </div>
+//   <script src="{{ asset "uikit/js/public/copy.js" }}" defer></script>
 //   <script src="{{ asset "uikit/js/public/share.js" }}" defer></script>
 //
 // Root attributes: data-url (default: the page URL without #hash),
 // data-title (default: document.title), data-text (optional message
 // for the native share sheet), data-copied-ms (default 2000).
 //
-// Copy: Clipboard API, else a hidden textarea + execCommand("copy"),
-// else a prompt() with the URL selected. On success the button gets
+// Copy: window.hbCopy from copy.js (load it first): Clipboard API,
+// else a hidden textarea + execCommand("copy"); when both fail, a
+// prompt() with the URL selected. On success the button gets
 // .is-copied (the link icon gives way to a check drawn with a stroke
 // animation, see share.css), its label reads data-copied-label, the
 // status region announces it, and everything reverts after
@@ -39,42 +41,6 @@
 // Content inserted later: window.hbShare.initAll(container).
 (function () {
   "use strict";
-
-  function fallbackCopy(text) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.top = "-1000px";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    var sel = document.getSelection(), prev = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    var ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch (e) {
-      ok = false;
-    }
-    document.body.removeChild(ta);
-    if (prev && sel) {
-      sel.removeAllRanges();
-      sel.addRange(prev);
-    }
-    return ok;
-  }
-
-  // copy resolves true when text is on the clipboard.
-  function copy(text) {
-    if (navigator.clipboard && window.isSecureContext !== false) {
-      return navigator.clipboard.writeText(text).then(
-        function () { return true; },
-        function () { return fallbackCopy(text); }
-      );
-    }
-    return Promise.resolve(fallbackCopy(text));
-  }
 
   function emit(root, name, detail) {
     var ev;
@@ -116,7 +82,7 @@
         status.textContent = "";
       }
       btn.addEventListener("click", function () {
-        copy(url).then(function (ok) {
+        window.hbCopy(url).then(function (ok) {
           if (!ok) {
             window.prompt(copyLabel, url);
             return;
@@ -156,6 +122,6 @@
     Array.prototype.forEach.call((scope || document).querySelectorAll("[data-hb-share]"), init);
   }
 
-  window.hbShare = { initAll: initAll, copy: copy };
+  window.hbShare = { initAll: initAll };
   initAll(document);
 })();
