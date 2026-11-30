@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/hblabs-co/kit/web/render"
 )
 
 // wrapStyledNotFound replaces the render framework's default
@@ -21,7 +23,7 @@ import (
 // Content-Type: text/html.
 //
 // Lang detection mirrors the site router: first URL segment
-// when it's in supportedLangs, else the `hb-lang` cookie, else
+// when it's in supportedLangs, else the render.LangCookie (hbl_lang) cookie, else
 // defaultLang. Both values come from the loaded config.yaml so
 // the wrapper stays in sync with whatever supported_langs /
 // default_lang the service declares — no per-service hard-coded
@@ -71,7 +73,7 @@ func wrapStyledNotFound(inner http.Handler, supportedLangs []string, defaultLang
 
 // pickNotFoundLang chooses the language used to resolve the
 // not-found page. Priority: explicit first URL segment >
-// hb-lang cookie > default. Matches the site router's own
+// render.LangCookie > default. Matches the site router's own
 // resolution order so the visitor sees the message in the
 // language they were navigating in.
 func pickNotFoundLang(r *http.Request, supported []string, def string) string {
@@ -82,7 +84,7 @@ func pickNotFoundLang(r *http.Request, supported []string, def string) string {
 	if path != "" && langInList(supported, path) {
 		return path
 	}
-	if c, err := r.Cookie("hb-lang"); err == nil && langInList(supported, c.Value) {
+	if c, err := r.Cookie(render.LangCookie); err == nil && langInList(supported, c.Value) {
 		return c.Value
 	}
 	return def

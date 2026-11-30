@@ -12,6 +12,7 @@ import (
 
 	"github.com/hblabs-co/kit/core/constants"
 	"github.com/hblabs-co/kit/core/log"
+	"github.com/hblabs-co/kit/web/render"
 )
 
 // siteFixture is the smallest tree site.New accepts in prod mode:
@@ -165,7 +166,7 @@ func TestPickNotFoundLang(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, tc.path, nil)
 			if tc.cookie != "" {
-				r.AddCookie(&http.Cookie{Name: "hb-lang", Value: tc.cookie})
+				r.AddCookie(&http.Cookie{Name: render.LangCookie, Value: tc.cookie})
 			}
 			if got := pickNotFoundLang(r, supported, "de"); got != tc.want {
 				t.Errorf("pickNotFoundLang(%s, cookie=%q) = %q, want %q", tc.path, tc.cookie, got, tc.want)
