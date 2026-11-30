@@ -294,6 +294,9 @@ func TestWrapLimited_EllipsizesAndBreaksLongWords(t *testing.T) {
 	if got := ellipsize(face, "WWWWWWWWWW", fixed.I(1), 0); got != ellipsis {
 		t.Fatalf("ellipsize tiny width = %q", got)
 	}
+	if got := ellipsize(face, "alpha beta gamma deltaepsilon", measureWidth(face, "alpha beta gamma delt…"), 0); got != "alpha beta gamma…" {
+		t.Fatalf("ellipsize must prefer a word boundary, got %q", got)
+	}
 	if got := truncateLine(face, "short", maxW, 0); got != "short" {
 		t.Fatal(got)
 	}

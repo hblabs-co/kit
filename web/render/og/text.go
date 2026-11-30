@@ -272,9 +272,17 @@ func fitPrefix(face font.Face, s string, maxWidth fixed.Int26_6, tracking int) s
 // boundary when one is reasonably close to the end.
 func ellipsize(face font.Face, s string, maxWidth fixed.Int26_6, tracking int) string {
 	s = strings.TrimSpace(s)
+	full := s
 	for s != "" {
 		candidate := strings.TrimRight(s, " ,.;:–-") + ellipsis
 		if measureTracked(face, candidate, tracking) <= maxWidth {
+			// Cut mid-word? Back off to the last space when that keeps
+			// at least half of the line.
+			if len(s) < len(full) && full[len(s)] != ' ' {
+				if i := strings.LastIndexByte(s, ' '); i > len(s)/2 {
+					return strings.TrimRight(s[:i], " ,.;:–-") + ellipsis
+				}
+			}
 			return candidate
 		}
 		_, size := utf8.DecodeLastRuneInString(s)
