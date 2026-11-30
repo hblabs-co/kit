@@ -40,6 +40,11 @@
 //
 // Then handlers / workers take *Client (or the narrower Putter
 // interface) by parameter so tests can fake the I/O surface.
+//
+// Besides Put / Get the client covers the read-and-manage calls a
+// content editor needs: List (keys under a prefix), Stat (size, ETag,
+// modification time), Delete and server-side Copy. A missing object
+// surfaces as an error wrapping ErrNotFound.
 package objectstore
 
 import (
@@ -49,6 +54,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -319,7 +325,7 @@ func (c *Client) Put(ctx context.Context, key string, body io.Reader, size int64
 // is lazy (a missing key surfaces on the first Read, not here), so the
 // caller should wrap reads in an io.LimitReader and surface read errors;
 // Stat is done up front so a missing object fails fast with a clear
-// error rather than an opaque mid-stream one.
+// error (wrapping ErrNotFound) rather than an opaque mid-stream one.
 func (c *Client) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	if key == "" {
 		return nil, errors.New("objectstore: empty key")
@@ -330,7 +336,118 @@ func (c *Client) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	}
 	if _, err := obj.Stat(); err != nil {
 		_ = obj.Close()
-		return nil, fmt.Errorf("objectstore: stat %q: %w", key, err)
+		return nil, wrapErr("stat", key, err)
 	}
 	return obj, nil
+}
+
+// ErrNotFound is wrapped by every error that means "no object under
+// that key" (Stat, Get and the source side of Copy), so callers can
+// branch with errors.Is(err, objectstore.ErrNotFound) instead of
+// decoding S3 error codes.
+var ErrNotFound = errors.New("objectstore: object not found")
+
+// ObjectInfo is the metadata of one stored object, as returned by
+// List and Stat. ETag is the S3 entity tag without the surrounding
+// quotes (an MD5 for single-part uploads, an opaque value otherwise);
+// treat it as a version token for optimistic concurrency, not as a
+// checksum.
+type ObjectInfo struct {
+	Key          string
+	Size         int64
+	ETag         string
+	LastModified time.Time
+	ContentType  string
+}
+
+// List returns every object whose key starts with prefix in the
+// configured bucket, recursively ("a/" lists "a/b" and "a/b/c"),
+// sorted by key as S3 returns them. An empty prefix lists the whole
+// bucket. The result is collected in memory: meant for the small
+// listings of an editor or a content tree, not for buckets with
+// millions of keys (use RemoveAllUnderPrefix's streaming style for
+// those). ContentType is not filled: S3 listings do not carry it;
+// call Stat when it matters.
+func (c *Client) List(ctx context.Context, prefix string) ([]ObjectInfo, error) {
+	var out []ObjectInfo
+	for obj := range c.c.ListObjects(ctx, c.bucket, minio.ListObjectsOptions{
+		Prefix:    prefix,
+		Recursive: true,
+	}) {
+		if obj.Err != nil {
+			return nil, fmt.Errorf("objectstore: list %q: %w", prefix, obj.Err)
+		}
+		out = append(out, toInfo(obj))
+	}
+	return out, nil
+}
+
+// Stat returns the metadata of the object at key without reading
+// its body. A missing object yields an error wrapping ErrNotFound.
+func (c *Client) Stat(ctx context.Context, key string) (ObjectInfo, error) {
+	if key == "" {
+		return ObjectInfo{}, errors.New("objectstore: empty key")
+	}
+	obj, err := c.c.StatObject(ctx, c.bucket, key, minio.StatObjectOptions{})
+	if err != nil {
+		return ObjectInfo{}, wrapErr("stat", key, err)
+	}
+	return toInfo(obj), nil
+}
+
+// Delete removes the object at key. Like S3 itself it is
+// idempotent: deleting a key that does not exist is not an error.
+func (c *Client) Delete(ctx context.Context, key string) error {
+	if key == "" {
+		return errors.New("objectstore: empty key")
+	}
+	if err := c.c.RemoveObject(ctx, c.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		return wrapErr("delete", key, err)
+	}
+	return nil
+}
+
+// Copy duplicates the object at src to dst inside the configured
+// bucket, server side (no bytes pass through this process). Content
+// type and user metadata are carried over; an existing dst is
+// overwritten. A missing src yields an error wrapping ErrNotFound.
+// Single-request copy, so the source is limited to S3's 5 GiB
+// CopyObject ceiling.
+func (c *Client) Copy(ctx context.Context, src, dst string) error {
+	if src == "" || dst == "" {
+		return errors.New("objectstore: empty key")
+	}
+	_, err := c.c.CopyObject(ctx,
+		minio.CopyDestOptions{Bucket: c.bucket, Object: dst},
+		minio.CopySrcOptions{Bucket: c.bucket, Object: src},
+	)
+	if err != nil {
+		return wrapErr("copy "+src+" to", dst, err)
+	}
+	return nil
+}
+
+// toInfo maps the SDK's object metadata onto ObjectInfo.
+func toInfo(obj minio.ObjectInfo) ObjectInfo {
+	return ObjectInfo{
+		Key:          obj.Key,
+		Size:         obj.Size,
+		ETag:         strings.Trim(obj.ETag, `"`),
+		LastModified: obj.LastModified,
+		ContentType:  obj.ContentType,
+	}
+}
+
+// wrapErr prefixes err with the operation and key, adding
+// ErrNotFound to the chain when S3 answered NoSuchKey.
+func wrapErr(op, key string, err error) error {
+	if isNotFound(err) {
+		return fmt.Errorf("objectstore: %s %q: %w: %w", op, key, ErrNotFound, err)
+	}
+	return fmt.Errorf("objectstore: %s %q: %w", op, key, err)
+}
+
+// isNotFound reports whether err is S3's "no such key" answer.
+func isNotFound(err error) bool {
+	return minio.ToErrorResponse(err).Code == minio.NoSuchKey
 }
