@@ -1,10 +1,26 @@
-// Package og generates Open Graph PNG cards on demand and caches
-// them via a pluggable Storage so multiple pods don't redo the work.
+// Package og generates Open Graph cards on demand and caches them
+// via a pluggable Storage so multiple pods don't redo the work.
 //
-// One Generator per service produces 1200x630 PNG bytes from a
-// (Title, Subtitle, Brand, Lang, Theme) Card. Output is deterministic
-// — same Card → identical bytes — so a content hash of the Card
-// doubles as the storage key. Two pods that race on first generation
+// One Generator per service produces 1200x630 images from a Card.
+// Three layouts:
+//
+//   - LayoutText (default): brand line, title, subtitle, accent bar.
+//   - LayoutPhoto: Card.Photo cover-cropped (with an optional focal
+//     point) beside the text (PhotoRight / PhotoLeft) or full-bleed
+//     under a gradient scrim (PhotoFull). The photo is resolved by
+//     ID through Options.Photos at render time; a missing photo
+//     falls back to LayoutBrand. Encoded as JPEG.
+//   - LayoutBrand: logo, eyebrow, large display title, subtitle and
+//     meta lines on a flat background, with the theme's Mark in a
+//     side panel. Encoded as PNG.
+//
+// NewTheme builds a Theme from TTF/OTF bytes (the site's brand
+// fonts), a Palette and raster logo/mark images; text is wrapped
+// with balanced lines, long words are broken and overflowing text
+// ends in an ellipsis. Output is deterministic — same Card, theme
+// and photo → identical bytes — so Generator.Key (a hash over the
+// Card, a theme fingerprint and the render code version) doubles as
+// the storage key and as the ETag. Two pods that race on first generation
 // produce the same bytes, and Storage.PutIfAbsent keeps the write
 // idempotent (`If-None-Match: *` on MinIO/S3, sync.Mutex for the
 // in-memory dev store).
