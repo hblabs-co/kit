@@ -29,7 +29,7 @@ require (
 
 require (
 	github.com/andybalholm/brotli v1.2.6
-	github.com/hblabs-co/kit/core v0.4.0
+	github.com/hblabs-co/kit/core v0.5.0
 )
 
 replace github.com/hblabs-co/kit/core => ../core
