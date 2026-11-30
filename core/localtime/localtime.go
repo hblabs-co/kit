@@ -120,3 +120,60 @@ func DateTimeAt(lang string, t time.Time, loc *time.Location, p Precision) strin
 		return fmt.Sprintf("%d %s %d, %s", t.Day(), MonthShort(l, t.Month()), t.Year(), clock)
 	}
 }
+
+// Clock is the 24-hour time to the minute ("20:31"); a zero t gives "".
+func Clock(t time.Time, loc *time.Location) string {
+	if t.IsZero() {
+		return ""
+	}
+	return In(t, loc).Format("15:04")
+}
+
+// Date is the date with abbreviated weekday and full month:
+//
+//	de  Sa. 19. Dezember 2026
+//	es  sáb. 19 de diciembre de 2026
+//	en  Sat, 19 December 2026
+//
+// A zero t gives "".
+func Date(lang string, t time.Time, loc *time.Location) string {
+	if t.IsZero() {
+		return ""
+	}
+	t = In(t, loc)
+	wd, m := WeekdayShort(lang, t.Weekday()), Month(lang, t.Month())
+	switch Lang(lang) {
+	case "de":
+		return fmt.Sprintf("%s %d. %s %d", wd, t.Day(), m, t.Year())
+	case "es":
+		return fmt.Sprintf("%s %d de %s de %d", wd, t.Day(), m, t.Year())
+	default:
+		return fmt.Sprintf("%s, %d %s %d", wd, t.Day(), m, t.Year())
+	}
+}
+
+// DayMonth is the day with the abbreviated month ("19. Dez.", "19 dic.",
+// "19 Dec"); a zero t gives "".
+func DayMonth(lang string, t time.Time, loc *time.Location) string {
+	if t.IsZero() {
+		return ""
+	}
+	t = In(t, loc)
+	if Lang(lang) == "de" {
+		return fmt.Sprintf("%d. %s", t.Day(), MonthShort(lang, t.Month()))
+	}
+	return fmt.Sprintf("%d %s", t.Day(), MonthShort(lang, t.Month()))
+}
+
+// MonthYear is the full month and year ("Dezember 2026", "diciembre de
+// 2026", "December 2026"); a zero t gives "".
+func MonthYear(lang string, t time.Time, loc *time.Location) string {
+	if t.IsZero() {
+		return ""
+	}
+	t = In(t, loc)
+	if Lang(lang) == "es" {
+		return fmt.Sprintf("%s de %d", Month(lang, t.Month()), t.Year())
+	}
+	return fmt.Sprintf("%s %d", Month(lang, t.Month()), t.Year())
+}

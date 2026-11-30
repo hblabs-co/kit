@@ -50,3 +50,27 @@ func TestNames(t *testing.T) {
 		t.Error("Lang / Supported")
 	}
 }
+
+func TestDates(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Skip("no tzdata:", err)
+	}
+	ts := time.Date(2026, 12, 19, 19, 0, 0, 0, time.UTC) // 20:00 in Berlin
+	for _, tc := range []struct{ got, want string }{
+		{Date("de", ts, berlin), "Sa. 19. Dezember 2026"},
+		{Date("en", ts, berlin), "Sat, 19 December 2026"},
+		{Date("es", ts, berlin), "sáb. 19 de diciembre de 2026"},
+		{DayMonth("de", ts, berlin), "19. Dez."},
+		{DayMonth("es", ts, berlin), "19 dic."},
+		{DayMonth("en", ts, berlin), "19 Dec"},
+		{Clock(ts, berlin), "20:00"},
+		{MonthYear("es", ts, berlin), "diciembre de 2026"},
+		{MonthYear("de", ts, berlin), "Dezember 2026"},
+		{Date("de", time.Time{}, berlin) + DayMonth("de", time.Time{}, nil) + Clock(time.Time{}, nil) + MonthYear("de", time.Time{}, nil), ""},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("got %q, want %q", tc.got, tc.want)
+		}
+	}
+}
