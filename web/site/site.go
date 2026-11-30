@@ -11,9 +11,10 @@
 //     prod it builds once at boot.
 //  4. Mounts everything on a top-level mux: pipeline endpoints at
 //     the URLs declared in RulesOptions.Mounts, the render site at
-//     "/".
+//     "/" (behind the service's own routes when Options.Wrap is set).
 //  5. Wraps the mux in the canonical middleware bundle: Secure →
-//     RequestID → AccessLog (with QuietPaths) → Recover.
+//     RequestID → AccessLog (with QuietPaths) → Recover, with
+//     compression outermost when Options.Compress is set.
 //  6. Returns the composed http.Handler ready to drop into
 //     system.RunForever, alongside the system.Module slice for the
 //     two dev hot-reloaders (nil-filtered: in prod the slice is
@@ -61,6 +62,7 @@ import (
 	"github.com/hblabs-co/kit/core/log"
 	"github.com/hblabs-co/kit/core/secheaders"
 	"github.com/hblabs-co/kit/core/system"
+	"github.com/hblabs-co/kit/web/compress"
 	"github.com/hblabs-co/kit/web/render"
 	"github.com/hblabs-co/kit/web/render/config"
 	renderdev "github.com/hblabs-co/kit/web/render/dev"
@@ -213,6 +215,38 @@ type Options struct {
 	// sync with whatever the service declares — no need to
 	// pass those again here.
 	StyledNotFound bool
+
+	// Wrap, when set, puts the service's own routes and middleware
+	// INSIDE the framework's request chain: it receives the site
+	// handler (render, plus the styled-404 shim when StyledNotFound
+	// is on) and returns the handler mounted at "/". Everything Wrap
+	// serves therefore gets request ids, access logs, panic recovery
+	// and the security headers exactly once, like the framework's own
+	// pages. Rules endpoints (Rules.Mounts) are mounted beside it and
+	// do not pass through Wrap.
+	//
+	// Typical shape: a mux with the service's routes in front of the
+	// framework, falling through to next for everything else:
+	//
+	//	Wrap: func(next http.Handler) http.Handler {
+	//	    mux := http.NewServeMux()
+	//	    mux.HandleFunc("/form/kontakt", handleKontakt)
+	//	    mux.Handle("/media/", http.StripPrefix("/media/", media.Handler(mediaFS)))
+	//	    mux.Handle("/", legacyRedirects(next))
+	//	    return mux
+	//	},
+	//
+	// A 404 answered by Wrap's own routes is not re-rendered as the
+	// styled page; route to next (e.g. a page key no template serves)
+	// to get it. Nil = the site handler is mounted as is.
+	Wrap func(next http.Handler) http.Handler
+
+	// Compress, when non-nil, compresses text responses (brotli or
+	// gzip, see web/compress) for the whole handler New returns:
+	// framework pages, static files, Wrap's routes and rules
+	// endpoints. &compress.Options{} gives the defaults. Nil = no
+	// compression (the CDN / ingress is expected to do it).
+	Compress *compress.Options
 }
 
 // RulesOptions configures the rules-engine half of site.New.
@@ -303,6 +337,15 @@ func New(opts Options) (http.Handler, []system.Module, *config.Config, error) {
 		// and shouldn't get re-rendered as a 404 HTML page.
 		siteHandler = wrapStyledNotFound(siteHandler, cfg.SupportedLangs, cfg.DefaultLang)
 	}
+	if opts.Wrap != nil {
+		// Outside the not-found shim so the service's routes can
+		// re-dispatch to next and get the styled 404, inside the
+		// canonical bundle so they get the whole request chain.
+		siteHandler = opts.Wrap(siteHandler)
+		if siteHandler == nil {
+			return nil, nil, nil, errors.New("site: Options.Wrap returned a nil handler")
+		}
+	}
 
 	mux := http.NewServeMux()
 	for pattern, h := range rulesHandlers {
@@ -310,7 +353,7 @@ func New(opts Options) (http.Handler, []system.Module, *config.Config, error) {
 	}
 	mux.Handle("/", siteHandler)
 
-	return wrapCanonical(mux, cfg, opts.AdditionalImgSrc, opts.AdditionalFrameSrc), []system.Module{renderDev, rulesDev}, cfg, nil
+	return wrapCanonical(mux, cfg, opts), []system.Module{renderDev, rulesDev}, cfg, nil
 }
 
 // Defaults applied by New to zero Options fields.
@@ -374,6 +417,8 @@ func siteDefaults(opts Options) []any {
 		"static_mounts", strings.Join(mounts, ","), "uikit_source", uikitSrc,
 		"rules", opts.Rules.PipelinesDir != "",
 		"styled_not_found", opts.StyledNotFound,
+		"wrap", opts.Wrap != nil,
+		"compress", opts.Compress != nil,
 	}
 }
 
@@ -520,10 +565,15 @@ func rulesEngineBuilder(opts Options) func() (*rulesengine.Engine, error) {
 // RequestID before WithoutLogging so request-id/device-id flow
 // into the log line; WithoutLogging outside WithRecover so a panic
 // still produces an access entry (WithRecover converts the panic
-// to a 500 first).
-func wrapCanonical(h http.Handler, cfg *config.Config, extraImgSrc, extraFrameSrc []string) http.Handler {
-	return httpx.NewHandler().
-		Secure(secheaders.Options{AdditionalImgSrc: extraImgSrc, AdditionalFrameSrc: extraFrameSrc}).
+// to a 500 first). Compression, when enabled, is outermost so it
+// covers every body, the recovered 500 included.
+func wrapCanonical(h http.Handler, cfg *config.Config, opts Options) http.Handler {
+	b := httpx.NewHandler()
+	if opts.Compress != nil {
+		b = b.Use(compress.Middleware(*opts.Compress))
+	}
+	return b.
+		Secure(secheaders.Options{AdditionalImgSrc: opts.AdditionalImgSrc, AdditionalFrameSrc: opts.AdditionalFrameSrc}).
 		RequestID().
 		WithoutLogging(cfg.QuietPaths...).
 		WithRecover().
