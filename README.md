@@ -17,7 +17,7 @@ versioned on its own. Apps import tagged versions instead of copying the code.
 | Module (import path prefix) | What it is | External dependencies |
 |---|---|---|
 | `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
-| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, icon picker), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
+| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, share row, icon picker), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
 | `github.com/hblabs-co/kit/natsx` | NATS / JetStream bus: connect, ensure streams, durable subscribe with backoff, publish with message id, core-NATS fan-out (`PublishCore`, `SubscribeCore`) | nats.go |
 | `github.com/hblabs-co/kit/mongo` | MongoDB wrapper (`Open`, `Module`, key/value datasource), duplicate-key helpers, declarative index manifests (`IndexSpec`, `Reconcile`, `FindSpec`, `ValidateManifest`) | mongo-driver v2 |
 | `github.com/hblabs-co/kit/objectstore` | MinIO / S3 client wrapper: bucket setup, `Put` / `Get`, `List`, `Stat`, `Delete`, server-side `Copy`, `ErrNotFound` | minio-go |
@@ -78,9 +78,9 @@ embedded copies.
 
 `web/uikit` is mounted by a site as `ExtraStatic: map[string]fs.FS{"uikit": uikit.FS}`,
 so its files are at `/static/uikit/...` and fingerprinted by `{{ asset "uikit/..." }}`.
-The carousel and the icon picker are standalone: include their CSS + JS
+The carousel, the share row and the icon picker are standalone: include their CSS + JS
 with or without `tokens.css`. Every value reads a component property
-(`--hb-carousel-*`, `--hb-icon-picker-*`), then the `--hb-*` token, then
+(`--hb-carousel-*`, `--hb-share-*`, `--hb-icon-picker-*`), then the `--hb-*` token, then
 a plain fallback, so a site without the design tokens themes them by
 setting those properties alone.
 
@@ -148,6 +148,74 @@ Theming properties (default in parentheses): `--hb-carousel-per-view`
 `--hb-carousel-nav-fg`, `--hb-carousel-nav-border`,
 `--hb-carousel-nav-shadow`, `--hb-carousel-nav-top` (50%),
 `--hb-carousel-nav-inset` (8px).
+
+### Share
+
+```go
+// in a site helper (labels translated per page language)
+uikit.Share(uikit.ShareOptions{
+    URL:    canonicalURL,          // required
+    Title:  "Disco Bingo · Sa 19.12.",
+    Native: true,                  // "More…" button where navigator.share exists
+    // Telegram: true, Email: true, Compact: true, Class: "event-share",
+    Labels: uikit.ShareLabels{Group: "Teilen", WhatsApp: "Per WhatsApp teilen",
+        Copy: "Link kopieren", Copied: "Link kopiert", More: "Mehr …"},
+})
+```
+
+```html
+<link rel="stylesheet" href="{{ asset "uikit/css/share.css" }}">
+{{ share … }}  <!-- the template.HTML from uikit.Share -->
+<script src="{{ asset "uikit/js/public/share.js" }}" defer></script>
+```
+
+- Markup contract (`uikit.Share` renders it; hand-written markup works
+  the same, see the header of `js/public/share.js`): a
+  `[data-hb-share]` root with `data-url` / `data-title` (optional
+  `data-text`, `data-copied-ms`), `role="group"` + `aria-label`;
+  `.hb-share__btn` links for WhatsApp (`https://wa.me/?text=Title%0AURL`),
+  optional Telegram (`https://t.me/share/url?url=…&text=…`) and email
+  (`mailto:?subject=…&body=…`); a `[data-hb-share-copy]` button with
+  `data-copy-label` / `data-copied-label`; an optional
+  `[data-hb-share-native] hidden` button; a `[data-hb-share-status]`
+  live region. Texts are percent-encoded with `%20` (mailto clients do
+  not decode `+`). `ShareOptions.WhatsAppShareURL()` /
+  `TelegramShareURL()` / `EmailShareURL()` give the bare links.
+- Without JS only the links show; nothing is loaded from WhatsApp or
+  Telegram (plain outbound links, `target="_blank" rel="noopener"`).
+  The script reveals the copy button (Clipboard API, then a hidden
+  textarea + `execCommand("copy")`, then `prompt()`) and the native
+  button when `navigator.share` exists.
+- Copied: the button gets `.is-copied` + `data-copied`, the link icon
+  shrinks away and a check draws itself (`pathLength="1"`,
+  `stroke-dashoffset` 1 → 0), the label reads `data-copied-label`, the
+  status region announces it; all of it reverts after 2 s. Under
+  `prefers-reduced-motion` the check simply appears. Events
+  `hb-share:copied` / `hb-share:shared` bubble from the root.
+  `window.hbShare.initAll(el)` enhances markup inserted later.
+- `Compact: true` renders round icon-only buttons; the labels stay as
+  screen-reader text and `title`.
+- Brand glyphs: Lucide has no brand icons, so `uikit.ShareGlyphs`
+  carries WhatsApp and Telegram from [Simple Icons](https://simpleicons.org)
+  16.36.0 (CC0 1.0, path data verbatim). `uikit.ShareIcon(name, size)`
+  (`{{ shareIcon "whatsapp" 20 }}` via `uikit.FuncMap`) renders them in
+  `currentColor`.
+
+Theming properties (default in parentheses): `--hb-share-gap` (8px),
+`--hb-share-height` (44px), `--hb-share-padding-inline` (16px),
+`--hb-share-inner-gap`, `--hb-share-radius` (pill), `--hb-share-bg`
+(transparent), `--hb-share-bg-hover`, `--hb-share-fg` (`--hb-ink-8`),
+`--hb-share-fg-hover`, `--hb-share-border` (`--hb-line-strong`),
+`--hb-share-border-hover`, `--hb-share-border-width` (1px),
+`--hb-share-font`, `--hb-share-font-size` (.875rem),
+`--hb-share-font-weight` (600), `--hb-share-letter-spacing`,
+`--hb-share-text-transform`, `--hb-share-icon-size` (18px),
+`--hb-share-whatsapp`, `--hb-share-telegram` (icon colors,
+currentColor), `--hb-share-copied` and `--hb-share-copied-border`
+(`--hb-success`), `--hb-share-focus` (`--hb-accent`),
+`--hb-share-lift` (0), `--hb-share-shadow-hover`, `--hb-share-press`
+(.97), `--hb-share-duration` (200ms), `--hb-share-check-duration`
+(420ms), `--hb-share-ease`.
 
 ### Lucide icons
 
