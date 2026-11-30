@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "images": {
+    "events/party-a/cover": {
+      "source": "content/events/party-a/cover.png",
+      "source_hash": "e683439acc9e67e1dbaba16daf35e06aedfa186f5cc7677efb8c5660ddfed6a3",
+      "width": 500,
+      "height": 500,
+      "color": "#874aba",
+      "lqip": "data:image/webp;base64,UklGRuQAAABXRUJQVlA4INgAAACQBQCdASoYABgAPxF8slQsJ6QjKAqpgCIJbACdMzQ6SkgPb2QanV+x0q2dsUX0vc1LITKgAAD+uXAVtKi62hjY2pDWsFpsiXVal9pZILxNqMJAgIiF91MoZY5ah/xvFmhsyxUhbLTIUArez/3fFrWNH8UQe8inqXmXexsqkNty2lKdSr7ai+NC45KeKc+Y7xrtloz6rGC0SdrXwBYPhmkEais0/twDSEskvj5J3tFTm4KyWeUV/AMpBhzWgmIJukNwgDYxQS9LKFthc09scAcOK44qcgDAAAA=",
+      "variants": [
+        {
+          "w": 400,
+          "h": 400,
+          "webp": "events/party-a/cover-400.dbdb3ed706.webp",
+          "avif": "events/party-a/cover-400.dbdb3ed706.avif"
+        },
+        {
+          "w": 500,
+          "h": 500,
+          "webp": "events/party-a/cover-500.4de15b8431.webp",
+          "avif": "events/party-a/cover-500.4de15b8431.avif"
+        }
+      ],
+      "og": {
+        "path": "events/party-a/cover-og.3adc9f2dd1.jpg",
+        "w": 1200,
+        "h": 630
+      }
+    },
+    "events/party-b/cover": {
+      "source": "content/events/party-b/cover.png",
+      "source_hash": "14c46c0197fe24cdfb0e36f739fb6bd7c0f4d12156412b2b3b40abe588ff564e",
+      "width": 940,
+      "height": 788,
+      "color": "#f6f6f6",
+      "lqip": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAACwAwCdASoYABQAPxF2slAsJ6SisAgBgCIJaQAAW++4Ek0PQLGgUAD+77W9Qxk4w9IYFxkHrCkRzdKpSGHuXP9YAAA=",
+      "variants": [
+        {
+          "w": 400,
+          "h": 335,
+          "webp": "events/party-b/cover-400.647b820ba2.webp",
+          "avif": "events/party-b/cover-400.647b820ba2.avif"
+        },
+        {
+          "w": 640,
+          "h": 536,
+          "webp": "events/party-b/cover-640.24f6ee70b1.webp",
+          "avif": "events/party-b/cover-640.24f6ee70b1.avif"
+        },
+        {
+          "w": 940,
+          "h": 788,
+          "webp": "events/party-b/cover-940.fda15f7404.webp",
+          "avif": "events/party-b/cover-940.fda15f7404.avif"
+        }
+      ],
+      "og": {
+        "path": "events/party-b/cover-og.57204e81cb.jpg",
+        "w": 1200,
+        "h": 630
+      }
+    }
+  }
+}
