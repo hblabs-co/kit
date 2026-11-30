@@ -500,7 +500,7 @@ func TestRouter_RootRedirectsToPickedLang(t *testing.T) {
 		t.Errorf("Location = %q, want /en/", loc)
 	}
 	cookies := rec.Result().Cookies()
-	if len(cookies) == 0 || cookies[0].Name != langCookie || cookies[0].Value != "en" {
+	if len(cookies) == 0 || cookies[0].Name != LangCookie || cookies[0].Value != "en" {
 		t.Errorf("cookies = %v, want hbl_lang=en", cookies)
 	}
 }
@@ -553,7 +553,7 @@ func TestRouter_UnknownLang404sAndClearsStaleCookie(t *testing.T) {
 	s.Mount(mux)
 
 	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
-	req.AddCookie(&http.Cookie{Name: langCookie, Value: "fr"}) // both invalid
+	req.AddCookie(&http.Cookie{Name: LangCookie, Value: "fr"}) // both invalid
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -562,7 +562,7 @@ func TestRouter_UnknownLang404sAndClearsStaleCookie(t *testing.T) {
 	cookies := rec.Result().Cookies()
 	var sawClear bool
 	for _, c := range cookies {
-		if c.Name == langCookie && c.MaxAge < 0 {
+		if c.Name == LangCookie && c.MaxAge < 0 {
 			sawClear = true
 		}
 	}
@@ -582,14 +582,14 @@ func TestRouter_UnknownLang_ValidCookie_NotCleared(t *testing.T) {
 	s.Mount(mux)
 
 	req := httptest.NewRequest(http.MethodGet, "/de/", nil)
-	req.AddCookie(&http.Cookie{Name: langCookie, Value: "en"}) // still valid
+	req.AddCookie(&http.Cookie{Name: LangCookie, Value: "en"}) // still valid
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == langCookie && c.MaxAge < 0 {
+		if c.Name == LangCookie && c.MaxAge < 0 {
 			t.Errorf("clear emitted for valid cookie: %v", c)
 		}
 	}
@@ -610,7 +610,7 @@ func TestRouter_UnknownLang_NoCookie_StillNoClear(t *testing.T) {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == langCookie {
+		if c.Name == LangCookie {
 			t.Errorf("unexpected hbl_lang cookie on 404 with no incoming cookie: %v", c)
 		}
 	}
@@ -631,7 +631,7 @@ func TestRouter_ValidLangButUnknownPage(t *testing.T) {
 	}
 	var saw bool
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == langCookie && c.Value == "es" && c.MaxAge > 0 {
+		if c.Name == LangCookie && c.Value == "es" && c.MaxAge > 0 {
 			saw = true
 		}
 	}
@@ -662,7 +662,7 @@ func TestI18n_PickLangFromCookie(t *testing.T) {
 	s := withSiteOpts(t, multiLangFS(), Options{SupportedLangs: []string{"es", "en"}})
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: langCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: LangCookie, Value: "en"})
 	req.Header.Set("Accept-Language", "es-ES")
 	if got := s.pickLang(req); got != "en" {
 		t.Errorf("pickLang = %q, want en (cookie wins)", got)
@@ -677,7 +677,7 @@ func TestI18n_PickLangIgnoresStaleCookie(t *testing.T) {
 	s := withSiteOpts(t, multiLangFS(), Options{SupportedLangs: []string{"es", "en"}})
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: langCookie, Value: "fr"}) // retired
+	req.AddCookie(&http.Cookie{Name: LangCookie, Value: "fr"}) // retired
 	req.Header.Set("Accept-Language", "en")
 	if got := s.pickLang(req); got != "en" {
 		t.Errorf("pickLang = %q, want en", got)
@@ -1635,7 +1635,7 @@ func TestRouter_RootSetsLangCookie(t *testing.T) {
 		t.Fatalf("no cookie set on /")
 	}
 	c := cookies[0]
-	if c.Name != langCookie || c.Path != "/" {
+	if c.Name != LangCookie || c.Path != "/" {
 		t.Errorf("cookie = %+v, want hbl_lang on /", c)
 	}
 }

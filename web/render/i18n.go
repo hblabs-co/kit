@@ -10,9 +10,11 @@ import (
 	"github.com/hblabs-co/kit/web/langpick"
 )
 
-// langCookie is the cookie name we use to remember the visitor's
+// LangCookie is the cookie name we use to remember the visitor's
 // language pick. Keep it stable — renaming evicts everyone's cookie.
-const langCookie = "hbl_lang"
+// Exported so app routes outside the framework (shortlinks, QR
+// redirects) resolve the language with the same precedence.
+const LangCookie = "hbl_lang"
 
 // langCookieMaxAge keeps the language preference for one year — long
 // enough that returning visitors stay on their pick, short enough
@@ -66,7 +68,7 @@ func (s *Site) translate(lang, key string) string {
 // We deliberately don't parse quality values (q=...) — the order
 // browsers send is good enough and worth the simpler code.
 func (s *Site) pickLang(r *http.Request) string {
-	if c, _ := r.Cookie(langCookie); c != nil && contains(s.supportedLangs, c.Value) {
+	if c, _ := r.Cookie(LangCookie); c != nil && contains(s.supportedLangs, c.Value) {
 		return c.Value
 	}
 	if lang := langpick.Negotiate(r.Header.Get(constants.HeaderAcceptLanguage), s.supportedLangs); lang != "" {
@@ -80,7 +82,7 @@ func (s *Site) pickLang(r *http.Request) string {
 // never carries any auth signal.
 func (s *Site) setLangCookie(w http.ResponseWriter, lang string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     langCookie,
+		Name:     LangCookie,
 		Value:    lang,
 		Path:     "/",
 		MaxAge:   langCookieMaxAge,
@@ -93,7 +95,7 @@ func (s *Site) setLangCookie(w http.ResponseWriter, lang string) {
 // unsupported lang. Called from the 404 path so a visitor with a
 // retired lang cookie doesn't get stuck on a phantom value forever.
 func (s *Site) clearLangCookieIfInvalid(w http.ResponseWriter, r *http.Request) {
-	c, err := r.Cookie(langCookie)
+	c, err := r.Cookie(LangCookie)
 	if err != nil || c == nil {
 		return
 	}
@@ -101,7 +103,7 @@ func (s *Site) clearLangCookieIfInvalid(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     langCookie,
+		Name:     LangCookie,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,

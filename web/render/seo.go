@@ -248,14 +248,14 @@ func (s *Site) buildSEO() {
 			for _, alt := range s.supportedLangs {
 				alts = append(alts, seoSitemapAlt{
 					Lang: alt,
-					Href: s.canonicalHost + s.pageURL(alt, key),
+					Href: s.canonicalHost + PageURL(alt, key),
 				})
 			}
 			urls = append(urls, seoSitemapURL{
-				Loc:        s.canonicalHost + s.pageURL(lang, key),
+				Loc:        s.canonicalHost + PageURL(lang, key),
 				Priority:   priority,
 				Alternates: alts,
-				XDefault:   s.canonicalHost + s.pageURL(s.defaultLang, key),
+				XDefault:   s.canonicalHost + PageURL(s.defaultLang, key),
 			})
 		}
 	}

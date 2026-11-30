@@ -12,11 +12,13 @@ import (
 // with web/uikit.DefaultStroke without depending on it.
 const iconDefaultStroke = 2.0
 
-// pageURL builds the public path for a (lang, pageKey) pair. Empty
-// pageKey is the index page (/<lang>/). Used by templates via the
-// `pageURL` helper, and by sitemap.xml generation in seo.go — keeping
-// the logic in one place is what guarantees they agree.
-func (s *Site) pageURL(lang, pageKey string) string {
+// PageURL builds the public path for a (lang, pageKey) pair:
+// "/<lang>/<pageKey>", and "/<lang>/" for the empty (index) key. A
+// leading "/" on pageKey is ignored. Used by templates via the
+// `pageURL` helper, by sitemap.xml generation in seo.go and by app
+// code that links to framework pages — keeping the logic in one
+// place is what guarantees they agree.
+func PageURL(lang, pageKey string) string {
 	if pageKey == "" {
 		return "/" + lang + "/"
 	}
@@ -57,9 +59,9 @@ func (s *Site) buildFuncMap() template.FuncMap {
 
 		// pageURL builds a /<lang>/<page> path. pageKey "" → /<lang>/.
 		// Use it for nav and language-switcher links so we never
-		// hardcode paths in templates. Delegates to s.pageURL so
+		// hardcode paths in templates. Delegates to PageURL so
 		// templates and the sitemap generator agree on the format.
-		"pageURL": s.pageURL,
+		"pageURL": PageURL,
 
 		// canonical returns the absolute URL of the current page on
 		// the configured CanonicalHost. Used for og:url, canonical

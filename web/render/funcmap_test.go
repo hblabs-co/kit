@@ -7,6 +7,24 @@ import (
 	"testing"
 )
 
+// TestPageURLExported pins the exported PageURL (used by app code
+// outside templates) and the LangCookie name, which is part of every
+// visitor's browser state.
+func TestPageURLExported(t *testing.T) {
+	for _, tc := range []struct{ lang, key, want string }{
+		{"de", "", "/de/"},
+		{"de", "events", "/de/events"},
+		{"es", "/events/x", "/es/events/x"},
+	} {
+		if got := PageURL(tc.lang, tc.key); got != tc.want {
+			t.Errorf("PageURL(%q, %q) = %q, want %q", tc.lang, tc.key, got, tc.want)
+		}
+	}
+	if LangCookie != "hbl_lang" {
+		t.Errorf("LangCookie = %q; renaming it evicts every visitor's language pick", LangCookie)
+	}
+}
+
 // TestDataHelper_HappyPath — `{{ data "myconfig.subconfig.name" }}`
 // walks the map and emits the leaf as template.HTML so SVG bodies
 // and other inline markup pass through unescaped. Pins the dot-path
