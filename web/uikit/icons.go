@@ -116,9 +116,12 @@ var IconSet = map[string]string{
 const DefaultStroke = 2.0
 
 // Icon renders the named inline SVG at the given pixel size with
-// the default stroke. Returns empty HTML if the name is not in
-// IconSet — templates fail loud enough during dev that a typo is
-// caught before deploy, so we avoid logging.
+// the default stroke. The name is looked up in IconSet first, then in
+// the vendored Lucide catalog (LucideSet, following LucideAliases), so
+// every existing IconSet name renders exactly as before and any Lucide
+// name works too. Returns empty HTML if neither knows the name —
+// templates fail loud enough during dev that a typo is caught before
+// deploy, so we avoid logging.
 //
 // Example template usage (after wiring uikit.FuncMap):
 //
@@ -133,7 +136,7 @@ func Icon(name string, size int) template.HTML {
 // when a design mixes line weights inside one component (a thin
 // "info" circle next to a heavier "warning" triangle).
 func IconStroke(name string, size int, stroke float64) template.HTML {
-	body, ok := IconSet[name]
+	body, ok := iconBody(name)
 	if !ok {
 		return ""
 	}
