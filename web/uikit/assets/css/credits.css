@@ -1,0 +1,103 @@
+/* ============================================================
+   HB Labs — Credits (pairs with js/public/credits.js; Go: uikit.Credits)
+   Standalone: include it with or without tokens.css. Every value
+   reads a --hb-credits-* property first, then the design token,
+   then a plain fallback, so a site themes it by setting the
+   --hb-credits-* properties on .hb-credits (or any ancestor):
+
+     .site-footer .hb-credits {
+       --hb-credits-fg: #6b6890;
+       --hb-credits-strong: #1a1265;
+       --hb-credits-hover: #c2006f;
+     }
+
+   Markup (uikit.Credits renders it):
+
+     <div class="hb-credits" data-hb-credits>
+       <p class="hb-credits__by"><svg class="hb-credits__logo" …/>
+         <span>Crafted by <a class="hb-credits__link" href="https://hblabs.co/de/">HB Labs SAS</a>
+         · © <span data-hb-year>2026</span></span></p>
+       <p class="hb-credits__build">Version v0.3.0 · veröffentlicht am <time datetime="…">…</time></p>
+     </div>
+
+   The logo is drawn in currentColor: --hb-credits-logo in light,
+   --hb-credits-logo-dark in dark. Dark is [data-theme="dark"] on an
+   ancestor (the uikit theme toggle sets it on <html>), or the OS
+   preference when no data-theme is set (no JS).
+   ============================================================ */
+
+.hb-credits {
+  --_hb-credits-logo: var(--hb-credits-logo, #1b1e26);
+  display: grid;
+  gap: var(--hb-credits-gap, 6px);
+  font-size: var(--hb-credits-font-size, 0.8125rem);
+  line-height: 1.45;
+  color: var(--hb-credits-fg, var(--hb-ink-6, color-mix(in srgb, currentColor 70%, transparent)));
+}
+[data-theme="dark"] .hb-credits {
+  --_hb-credits-logo: var(--hb-credits-logo-dark, #f7f8fa);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .hb-credits {
+    --_hb-credits-logo: var(--hb-credits-logo-dark, #f7f8fa);
+  }
+}
+
+.hb-credits p {
+  margin: 0;
+}
+
+.hb-credits__by {
+  display: flex;
+  align-items: center;
+  gap: var(--hb-credits-logo-gap, 10px);
+}
+
+.hb-credits__logo {
+  flex: none;
+  width: var(--hb-credits-logo-size, 22px);
+  height: var(--hb-credits-logo-size, 22px);
+  color: var(--_hb-credits-logo);
+  opacity: var(--hb-credits-logo-opacity, 0.85);
+  transition:
+    opacity var(--hb-credits-duration, 200ms) ease,
+    rotate var(--hb-credits-duration-logo, 320ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hb-credits__link {
+  color: var(--hb-credits-strong, var(--hb-ink-9, currentColor));
+  font-weight: var(--hb-credits-strong-weight, 700);
+  text-decoration: none;
+  transition: color var(--hb-credits-duration, 200ms) ease;
+}
+.hb-credits__link:focus-visible {
+  outline: 2px solid var(--hb-credits-focus, var(--hb-accent, currentColor));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hb-credits__link:hover {
+    color: var(--hb-credits-hover, var(--hb-accent, currentColor));
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .hb-credits__by:has(.hb-credits__link:hover) .hb-credits__logo {
+    opacity: 1;
+    rotate: var(--hb-credits-logo-turn, -8deg);
+  }
+}
+
+.hb-credits__build {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-credits__logo,
+  .hb-credits__link {
+    transition: none;
+  }
+  .hb-credits__by:has(.hb-credits__link:hover) .hb-credits__logo {
+    rotate: none;
+  }
+}

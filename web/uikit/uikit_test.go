@@ -156,6 +156,7 @@ func TestFS_ExposesPublicScripts(t *testing.T) {
 			"data-hb-share-label", "data-copy-label", "data-copied-label", "data-hb-share-ready",
 			"is-copied", "navigator.clipboard", "execCommand", "navigator.share", "window.hbShare",
 		},
+		"js/public/credits.js": {"[data-hb-year]", "getFullYear", "window.hbCredits"},
 		"js/public/icon-picker.js": {
 			"input[data-hb-icon-picker]", "data-index", "data-sprite", "icons/lucide-index.json",
 			"icons/lucide-sprite.svg", "showPopover", `"listbox"`, `"combobox"`, "aria-activedescendant",
@@ -204,6 +205,11 @@ func TestStandaloneComponentCSS(t *testing.T) {
 		"css/share.css": {
 			".hb-share__btn", ".hb-share__check", ".is-copied", "stroke-dashoffset", "[data-hb-share-ready]",
 			".hb-share--compact", "--hb-share-fg", "--hb-share-copied", "prefers-reduced-motion",
+		},
+		"css/credits.css": {
+			".hb-credits__by", ".hb-credits__logo", ".hb-credits__link", ".hb-credits__build",
+			`[data-theme="dark"] .hb-credits`, ":root:not([data-theme]) .hb-credits",
+			"--hb-credits-logo,", "--hb-credits-logo-dark", "--hb-credits-fg", "prefers-reduced-motion",
 		},
 		"css/icon-picker.css": {
 			".hb-icon-picker__trigger", ".hb-icon-picker__popover", ".hb-icon-picker__grid",

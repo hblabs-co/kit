@@ -16,8 +16,8 @@ versioned on its own. Apps import tagged versions instead of copying the code.
 
 | Module (import path prefix) | What it is | External dependencies |
 |---|---|---|
-| `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
-| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, share row, icon picker, icon motion), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
+| `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `localtime` (de/en/es month and weekday names, localized date/time strings), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
+| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, share row, icon picker, icon motion, HB Labs credits), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering with an optional `data-tone` from `EdgeTone`, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
 | `github.com/hblabs-co/kit/natsx` | NATS / JetStream bus: connect, ensure streams, durable subscribe with backoff, publish with message id, core-NATS fan-out (`PublishCore`, `SubscribeCore`) | nats.go |
 | `github.com/hblabs-co/kit/mongo` | MongoDB wrapper (`Open`, `Module`, key/value datasource), duplicate-key helpers, declarative index manifests (`IndexSpec`, `Reconcile`, `FindSpec`, `ValidateManifest`) | mongo-driver v2 |
 | `github.com/hblabs-co/kit/objectstore` | MinIO / S3 client wrapper: bucket setup, `Put` / `Get`, `List`, `Stat`, `Delete`, server-side `Copy`, `ErrNotFound` | minio-go |
@@ -78,9 +78,9 @@ embedded copies.
 
 `web/uikit` is mounted by a site as `ExtraStatic: map[string]fs.FS{"uikit": uikit.FS}`,
 so its files are at `/static/uikit/...` and fingerprinted by `{{ asset "uikit/..." }}`.
-The carousel, the share row and the icon picker are standalone: include their CSS + JS
+The carousel, the share row, the credits and the icon picker are standalone: include their CSS + JS
 with or without `tokens.css`. Every value reads a component property
-(`--hb-carousel-*`, `--hb-share-*`, `--hb-icon-picker-*`), then the `--hb-*` token, then
+(`--hb-carousel-*`, `--hb-share-*`, `--hb-credits-*`, `--hb-icon-picker-*`), then the `--hb-*` token, then
 a plain fallback, so a site without the design tokens themes them by
 setting those properties alone.
 
@@ -216,6 +216,60 @@ currentColor), `--hb-share-copied` and `--hb-share-copied-border`
 `--hb-share-lift` (0), `--hb-share-shadow-hover`, `--hb-share-press`
 (.97), `--hb-share-duration` (200ms), `--hb-share-check-duration`
 (420ms), `--hb-share-ease`.
+
+### Credits
+
+The HB Labs credit for a site footer (and menu): the HB Labs mark,
+"Crafted by [HB Labs SAS](https://hblabs.co/) · © 2026" and the build
+stamp "Version v0.3.0 · veröffentlicht am 30.11.2026, 20:31:07 Uhr".
+
+```go
+// in a site helper, per page language
+uikit.Credits(uikit.CreditsOptions{
+    Lang:     lang,                    // "de" | "en" | "es" (else English)
+    Build:    system.ReadBuildInfo(),  // HB_BUILD_VERSION / HB_BUILD_TIME
+    Location: berlin,                  // time zone of the stamp; nil = UTC
+    // Now: request time (year fallback), URL, Class, Labels: CreditsLabels{…}
+})
+```
+
+```html
+<link rel="stylesheet" href="{{ asset "uikit/css/credits.css" }}">
+{{ credits … }}  <!-- the template.HTML from uikit.Credits -->
+<script src="{{ asset "uikit/js/public/credits.js" }}" defer></script>
+```
+
+- Markup contract (see the header of `css/credits.css`): a
+  `.hb-credits[data-hb-credits]` root, `.hb-credits__by` with the inline
+  `.hb-credits__logo` SVG, "Crafted by" and the `.hb-credits__link`
+  ("HB Labs SAS", `https://hblabs.co/<lang>/`, new tab), then
+  `© <span data-hb-year>2026</span>`; `.hb-credits__build` with the
+  version and a `<time datetime>`.
+- "Crafted by" is the brand line and stays English in every language;
+  `Labels` overrides it and the localized "Version" / "published"
+  texts (built in for de, en, es).
+- Year: rendered for `Now` (default `time.Now()`) in `Location`;
+  `credits.js` sets every `[data-hb-year]` on the page (a site's own
+  legal line can opt in) to `new Date().getFullYear()`.
+- Build stamp: `uikit.NewBuildStamp(bi, lang, loc)` adds the `v` prefix
+  and formats the time with `localtime.DateTimeSeconds` (core/localtime:
+  de `30.11.2026, 20:31:07 Uhr`, es `30/11/2026, 20:31:07`, en
+  `30 Nov 2026, 20:31:07`). An unstamped binary (empty version) hides
+  the line.
+- Logo: one inline copy of `brand/logo-mono-*.svg` in `currentColor`,
+  `--hb-credits-logo` (#1b1e26) in light and `--hb-credits-logo-dark`
+  (#f7f8fa) under `[data-theme="dark"]` (the theme toggle), or under
+  `prefers-color-scheme: dark` when no `data-theme` is set. It turns
+  slightly while the link is hovered (static under reduced motion).
+
+Theming properties (default in parentheses): `--hb-credits-gap` (6px),
+`--hb-credits-font-size` (.8125rem), `--hb-credits-fg` (`--hb-ink-6`),
+`--hb-credits-strong` (link, `--hb-ink-9`), `--hb-credits-strong-weight`
+(700), `--hb-credits-hover` (`--hb-accent`), `--hb-credits-focus`,
+`--hb-credits-logo`, `--hb-credits-logo-dark`, `--hb-credits-logo-size`
+(22px), `--hb-credits-logo-gap` (10px), `--hb-credits-logo-opacity`
+(.85), `--hb-credits-logo-turn` (-8deg), `--hb-credits-duration`
+(200ms), `--hb-credits-duration-logo` (320ms).
 
 ### Icon motion
 

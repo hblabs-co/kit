@@ -29,7 +29,7 @@
 //
 // # Standalone components
 //
-// Three components ship as their own CSS + JS pair so a site can pull
+// Four components ship as their own CSS + JS pair so a site can pull
 // just them, with or without tokens.css: every value reads a
 // component custom property, then the --hb-* token, then a plain
 // fallback. The markup contract and theming properties are in the
@@ -44,6 +44,10 @@
 //     (share.go). WhatsApp / Telegram / email links that work without
 //     JS, a copy-link button with an animated check, and a native
 //     share button where navigator.share exists.
+//   - Credits: css/credits.css + js/public/credits.js, markup from
+//     Credits (credits.go). The HB Labs mark (light/dark with the
+//     theme), "Crafted by HB Labs SAS · © <year>" with the year kept
+//     current by the script, and the localized build stamp.
 //   - Icon picker: css/icon-picker.css + js/public/icon-picker.js.
 //     Turns `<input data-hb-icon-picker>` into a searchable Lucide
 //     grid in a popover; it lazily loads icons/lucide-index.json and
