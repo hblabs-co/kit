@@ -26,9 +26,10 @@
 //
 // Variant file names carry a content hash, so every URL is immutable
 // and Handler caches them for a year. The package only reads and
-// renders; producing the derivatives (decoding, resizing, encoding)
-// is the job of the site's build tool, which writes the manifest with
-// Manifest.Marshal so the format stays byte-stable.
+// renders; package encode produces the derivatives (decoding,
+// resizing, encoding) for a build tool or an upload handler, which
+// writes the manifest with Manifest.Marshal so the format stays
+// byte-stable.
 package media
 
 import (
@@ -142,6 +143,23 @@ func (m *Manifest) Marshal() ([]byte, error) {
 		return nil, err
 	}
 	return append(b, '\n'), nil
+}
+
+// Merge returns a new manifest holding the images of every manifest
+// in ms; for an id present in several, the later manifest wins. Nil
+// manifests are skipped. Typical use: the manifest built into a site,
+// overlaid by the entries of images uploaded at runtime.
+func Merge(ms ...*Manifest) *Manifest {
+	out := New()
+	for _, m := range ms {
+		if m == nil {
+			continue
+		}
+		for id, img := range m.Images {
+			out.Images[id] = img
+		}
+	}
+	return out
 }
 
 // Get returns the image or nil. Safe on a nil manifest.

@@ -208,3 +208,19 @@ func TestHandler(t *testing.T) {
 		t.Errorf("dot-dot path = %d, want 404", rec.Code)
 	}
 }
+
+func TestMerge(t *testing.T) {
+	built := New()
+	built.Images["a"] = &Image{Width: 1}
+	built.Images["b"] = &Image{Width: 1}
+	uploads := New()
+	uploads.Images["b"] = &Image{Width: 2}
+	uploads.Images["c"] = &Image{Width: 2}
+	m := Merge(built, nil, uploads)
+	if len(m.Images) != 3 || m.Get("a").Width != 1 || m.Get("b").Width != 2 || m.Get("c").Width != 2 || m.Version != ManifestVersion {
+		t.Errorf("merged = %+v", m.Images)
+	}
+	if len(built.Images) != 2 || built.Get("b").Width != 1 {
+		t.Error("Merge must not modify its inputs")
+	}
+}
