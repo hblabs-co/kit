@@ -17,7 +17,7 @@ versioned on its own. Apps import tagged versions instead of copying the code.
 | Module (import path prefix) | What it is | External dependencies |
 |---|---|---|
 | `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders`, `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
-| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets + icons), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
+| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, icon picker), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
 | `github.com/hblabs-co/kit/natsx` | NATS / JetStream bus: connect, ensure streams, durable subscribe with backoff, publish with message id, core-NATS fan-out (`PublishCore`, `SubscribeCore`) | nats.go |
 | `github.com/hblabs-co/kit/mongo` | MongoDB wrapper (`Open`, `Module`, key/value datasource), duplicate-key helpers, declarative index manifests (`IndexSpec`, `Reconcile`, `FindSpec`, `ValidateManifest`) | mongo-driver v2 |
 | `github.com/hblabs-co/kit/objectstore` | MinIO / S3 client wrapper | minio-go |
@@ -73,6 +73,162 @@ go run .
 `HB_KIT_DIR` (`constants.EnvKitDir`) is dev-only: with it, `uikit.DevFS` and
 the rules code-watch read the kit's files from disk; without it they use the
 embedded copies.
+
+## web/uikit components
+
+`web/uikit` is mounted by a site as `ExtraStatic: map[string]fs.FS{"uikit": uikit.FS}`,
+so its files are at `/static/uikit/...` and fingerprinted by `{{ asset "uikit/..." }}`.
+The carousel and the icon picker are standalone: include their CSS + JS
+with or without `tokens.css`. Every value reads a component property
+(`--hb-carousel-*`, `--hb-icon-picker-*`), then the `--hb-*` token, then
+a plain fallback, so a site without the design tokens themes them by
+setting those properties alone.
+
+### Carousel
+
+```html
+<link rel="stylesheet" href="{{ asset "uikit/css/carousel.css" }}">
+
+<section class="hb-carousel" data-hb-carousel data-autoplay="5000" aria-label="Reviews">
+  <ul class="hb-carousel__track">
+    <li class="hb-carousel__slide">…</li>
+    <li class="hb-carousel__slide">…</li>
+    <li class="hb-carousel__slide">…</li>
+  </ul>
+  <!-- optional: prev/next (no buttons = dots, drag, swipe, keys only) -->
+  <button type="button" class="hb-carousel__nav hb-carousel__nav--prev" data-hb-carousel-prev aria-label="Previous">‹</button>
+  <button type="button" class="hb-carousel__nav hb-carousel__nav--next" data-hb-carousel-next aria-label="Next">›</button>
+  <!-- optional: where the dots go; created after the track when missing -->
+  <ol class="hb-carousel__dots"></ol>
+</section>
+
+<script src="{{ asset "uikit/js/public/carousel.js" }}" defer></script>
+```
+
+- Without JS it is a horizontally scrollable, snapping list (scrollbar
+  visible, dots and buttons hidden).
+- Every element child of the track is a slide. There is one dot per
+  reachable snap position, so with three slides per view and five slides
+  there are three dots. The active dot stretches into a pill.
+- Autoplay (`data-autoplay` ms, off when absent) loops forever: after
+  the last position it smooth-scrolls back to the first. That is a
+  rewind, not a clone-based loop. Cloned slides duplicate focusable
+  links and ids, make screen readers count phantom slides, and fight
+  native touch momentum. Prev/next and the arrow keys wrap the same
+  way.
+- Autoplay pauses on hover, on keyboard focus inside, while
+  dragging or touching, when the tab is hidden, and when the carousel
+  is off screen. It never runs under `prefers-reduced-motion`. After
+  an interaction it waits `data-resume` ms (default 2 × autoplay).
+  An optional `<button data-hb-carousel-toggle>` is a play/pause switch
+  (`aria-pressed`, labels from `data-pause-label` / `data-play-label`).
+- Input: dots, mouse drag (snaps by direction, the click after a drag
+  is suppressed), native touch swipe, and ←/→/Home/End while focus is
+  inside (the track is focusable).
+- ARIA: `role="region"` + `aria-roledescription="carousel"` on the
+  root, slides are `role="group"` labelled `"{n} of {total}"`, and dots are
+  buttons labelled `"Go to slide {n}"` with `aria-current`. Translate
+  with `data-slide-label`, `data-dot-label`, `data-roledescription`,
+  `data-slide-roledescription`.
+- `data-dots="false"` turns the dots off. For content inserted later,
+  call `window.hbCarousel.initAll(el)` (it is idempotent).
+- State hooks for styling: `[data-hb-carousel-ready]`,
+  `[data-hb-carousel-index="n"]`, `[data-hb-carousel-playing]`, `.is-dragging`.
+
+Theming properties (default in parentheses): `--hb-carousel-per-view`
+(1), `--hb-carousel-slide-size` (derived from per-view),
+`--hb-carousel-gap` (16px), `--hb-carousel-padding-inline` (0),
+`--hb-carousel-padding-block` (4px), `--hb-carousel-snap-align`
+(start), `--hb-carousel-dot` (`--hb-ink-3`), `--hb-carousel-dot-hover`,
+`--hb-carousel-dot-active` (`--hb-accent`), `--hb-carousel-dot-size`
+(8px), `--hb-carousel-dot-active-width` (24px), `--hb-carousel-dot-gap`,
+`--hb-carousel-dots-margin`, `--hb-carousel-duration` (320ms),
+`--hb-carousel-ease`, `--hb-carousel-focus`, `--hb-carousel-nav-size`
+(40px), `--hb-carousel-nav-bg`, `--hb-carousel-nav-bg-hover`,
+`--hb-carousel-nav-fg`, `--hb-carousel-nav-border`,
+`--hb-carousel-nav-shadow`, `--hb-carousel-nav-top` (50%),
+`--hb-carousel-nav-inset` (8px).
+
+### Lucide icons
+
+[Lucide](https://lucide.dev) 1.73.0 (ISC, `assets/icons/LICENSE-lucide.txt`)
+is vendored next to the hand-curated `uikit.IconSet`:
+
+- `uikit.LucideSet` (2,055 icons, same shape as `IconSet`),
+  `uikit.LucideAliases` (304 deprecated names → current, e.g.
+  `music` → `eighth-notes`), `uikit.LucideVersion`.
+- `uikit.Icon` / `IconStroke` (and the `icon` helper from
+  `uikit.FuncMap`) look in `IconSet` first, then Lucide. Every name
+  that rendered before renders the same markup; Lucide only fills
+  names that used to render nothing.
+- Sites on `web/site` resolve `{{ icon }}` through `IconCatalog`. To
+  opt in, pass the merged catalog instead of `IconSet`:
+
+  ```go
+  site.Options{IconCatalog: uikit.WithLucide(uikit.IconSet)} // or uikit.AllIcons()
+  ```
+
+  `WithLucide(base)` returns a new map of Lucide + aliases with `base`
+  on top, so `base` wins on shared names (`users`, `calendar`, …).
+- Regenerate or bump: edit `version` / `integrity` in
+  `web/uikit/internal/gen/lucide/main.go`. Pick a release that is at
+  least two weeks old. Then run `cd web/uikit && go generate ./...` (it
+  downloads and sha512-verifies the npm tarball, standard library
+  only). A test rebuilds the committed files from themselves, so hand
+  edits fail CI.
+
+Sizes: `lucide_data.go` 480 KB of source. `icons/lucide-index.json`
+is 319 KB (62 KB gzip, 45 KB brotli) and `icons/lucide-sprite.svg` is
+508 KB (97 KB gzip, 77 KB brotli). A binary that imports `uikit` grows
+by about 1.4 MB.
+
+### Icon picker
+
+```html
+<link rel="stylesheet" href="{{ asset "uikit/css/icon-picker.css" }}">
+
+<label for="icon">Icon</label>
+<input id="icon" type="hidden" name="icon" value="party-popper"
+       data-hb-icon-picker
+       data-index="{{ asset "uikit/icons/lucide-index.json" }}"
+       data-sprite="{{ asset "uikit/icons/lucide-sprite.svg" }}">
+
+<script src="{{ asset "uikit/js/public/icon-picker.js" }}" defer></script>
+```
+
+- The input (hidden or text; it stays in the form) becomes a button
+  that shows the current icon and name, plus a clear button. The button
+  opens a popover dialog with a search field and an icon grid. Picking
+  an icon writes the Lucide name to the input and fires
+  `input` + `change`.
+- The index (names + Lucide tags) is fetched on first open and shared
+  by all pickers on the page. Icons render with
+  `<svg><use href="sprite#name">`, so the trigger shows the stored icon
+  before the index is loaded. Deprecated names resolve through the
+  index's aliases.
+- Search: every word must appear in the name or the tags. Ranking is
+  exact name, then name prefix, then name, then tags only. Input is
+  debounced 120 ms. 120 results render per page ("Show more" or scroll
+  to the end loads more). An empty query lists the current icon first.
+- Keyboard: focus stays in the search field (combobox + listbox with
+  `aria-activedescendant`). Arrows move through the grid, PageUp/PageDown
+  move 4 rows, Enter picks, Escape closes and refocuses the trigger.
+  Uses the native Popover API (light dismiss) and falls back to a
+  positioned element with outside-click close.
+- `required` on a text input: no clear button. An invalid submit marks
+  the picker (`data-invalid`, `aria-invalid`) and focuses it.
+- Options on the input: `data-label`, `data-placeholder`,
+  `data-search-label`, `data-clear-label`, `data-empty-label`,
+  `data-more-label`, `data-count-label="{n} icons"`,
+  `data-loading-label`, `data-error-label`, `data-page-size` (120),
+  `data-clearable="false"`. Without `data-index` / `data-sprite` the
+  URLs are derived from the script's own URL, without a cache-buster.
+  `window.hbIconPicker.initAll(el)` enhances inputs added later.
+
+Theming properties: `--hb-icon-picker-bg`, `-fg`, `-muted`, `-border`,
+`-hover`, `-accent`, `-accent-soft`, `-radius`, `-cell` (40px),
+`-focus`, `-invalid`, `-height` (38px), `-width` (360px),
+`-max-height` (288px), `-shadow`, `-name-font`.
 
 ## Versions and tags
 

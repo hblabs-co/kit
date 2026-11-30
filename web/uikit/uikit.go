@@ -27,6 +27,24 @@
 //	<link rel="stylesheet" href="{{ asset "uikit/css/tokens.css" }}">
 //	<link rel="stylesheet" href="{{ asset "uikit/css/components.css" }}">
 //
+// # Standalone components
+//
+// Two components ship as their own CSS + JS pair so a site can pull
+// just them, with or without tokens.css: every value reads a
+// component custom property, then the --hb-* token, then a plain
+// fallback. The markup contract and theming properties are in the
+// header comment of each file (and in the kit README):
+//
+//   - Carousel: css/carousel.css + js/public/carousel.js. A
+//     scroll-snap rail (`[data-hb-carousel]` > `.hb-carousel__track`)
+//     with dots, optional prev/next, mouse drag, arrow keys and an
+//     infinite autoplay (`data-autoplay="5000"`) that rewinds to the
+//     start. Without JS it stays a scrollable list.
+//   - Icon picker: css/icon-picker.css + js/public/icon-picker.js.
+//     Turns `<input data-hb-icon-picker>` into a searchable Lucide
+//     grid in a popover; it lazily loads icons/lucide-index.json and
+//     draws from icons/lucide-sprite.svg (see lucide.go).
+//
 // # Source of truth
 //
 // The CSS files under assets/css/ are ported from the design-system
