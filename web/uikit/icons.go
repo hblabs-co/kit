@@ -154,6 +154,7 @@ func IconStroke(name string, size int, stroke float64) template.HTML {
 //
 //	{{ icon "external-link" 16 }}
 //	{{ iconStroke "warning" 20 1.5 }}
+//	{{ motionIcon "disc-3" 32 }}   (needs css/icon-motion.css)
 //
 // Centralising the helper names here means a future addition (e.g.
 // `iconColor name size hex`) lands once and propagates on next
@@ -162,6 +163,7 @@ func FuncMap() template.FuncMap {
 	return template.FuncMap{
 		"icon":       Icon,
 		"iconStroke": IconStroke,
+		"motionIcon": MotionIcon,
 		"techIcon":   TechIcon,
 		"techBrand":  TechBrand,
 		"themeBoot":  ThemeBoot,
