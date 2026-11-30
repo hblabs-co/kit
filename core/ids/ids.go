@@ -11,6 +11,9 @@
 //     so that "newest" sort orders match insertion order without an
 //     extra timestamp column.
 //
+// Besides the random ids, slug.go turns human titles into
+// deterministic URL slugs (Slugify, ValidSlug).
+//
 // All helpers panic on entropy-source failure. That's intentional —
 // `crypto/rand` failing is OS-level wrong; serving a request with a
 // non-random ID is worse than crashing.
