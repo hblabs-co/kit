@@ -1,0 +1,187 @@
+/* ============================================================
+   HB Labs — Icon picker (pairs with js/public/icon-picker.js)
+   Standalone: works with or without tokens.css. Each value reads a
+   --hb-icon-picker-* property, then the design token, then a plain
+   fallback. Theme by setting the properties on .hb-icon-picker or
+   any ancestor (the popover inherits them from its wrapper even in
+   the top layer, since it stays a DOM child of the wrapper):
+
+     .admin {
+       --hb-icon-picker-accent: #b5532a;
+       --hb-icon-picker-radius: 6px;
+       --hb-icon-picker-cell: 44px;
+     }
+   ============================================================ */
+
+.hb-icon-picker {
+  --_bg: var(--hb-icon-picker-bg, var(--hb-ink-0, #fff));
+  --_fg: var(--hb-icon-picker-fg, var(--hb-ink-7, #1a1d23));
+  --_muted: var(--hb-icon-picker-muted, var(--hb-ink-5, #6b7280));
+  --_border: var(--hb-icon-picker-border, var(--hb-line-strong, rgba(0, 0, 0, 0.18)));
+  --_hover: var(--hb-icon-picker-hover, var(--hb-line-soft, rgba(0, 0, 0, 0.06)));
+  --_accent: var(--hb-icon-picker-accent, var(--hb-accent, #2563eb));
+  --_accent-soft: var(--hb-icon-picker-accent-soft, var(--hb-accent-soft, rgba(37, 99, 235, 0.12)));
+  --_radius: var(--hb-icon-picker-radius, var(--hb-r-md, 8px));
+  --_cell: var(--hb-icon-picker-cell, 40px);
+  --_focus: var(--hb-icon-picker-focus, var(--hb-accent-ring, rgba(37, 99, 235, 0.35)));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  max-width: 100%;
+  font: inherit;
+  color: var(--_fg);
+}
+
+/* Visually hidden native text input (it still submits and validates). */
+.hb-icon-picker__native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.hb-icon-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--hb-icon-picker-height, 38px);
+  min-width: 0;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius);
+  background: var(--_bg);
+  color: var(--_fg);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.hb-icon-picker__trigger:hover { background: var(--_hover); }
+.hb-icon-picker__trigger:focus-visible,
+.hb-icon-picker__clear:focus-visible,
+.hb-icon-picker__search:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--_focus);
+  border-color: var(--_accent);
+}
+.hb-icon-picker[data-invalid] .hb-icon-picker__trigger {
+  border-color: var(--hb-icon-picker-invalid, var(--hb-danger, #dc2626));
+}
+.hb-icon-picker__preview {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: calc(var(--_radius) - 2px);
+  background: var(--_hover);
+}
+.hb-icon-picker__preview svg { width: 18px; height: 18px; }
+.hb-icon-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--hb-icon-picker-name-font, var(--hb-font-mono, ui-monospace, monospace));
+  font-size: 0.875em;
+}
+.hb-icon-picker[data-empty] .hb-icon-picker__name {
+  color: var(--_muted);
+  font-family: inherit;
+}
+
+.hb-icon-picker__clear {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--_radius);
+  background: none;
+  color: var(--_muted);
+  cursor: pointer;
+}
+.hb-icon-picker__clear:hover { background: var(--_hover); color: var(--_fg); }
+.hb-icon-picker__clear[hidden] { display: none; }
+.hb-icon-picker__clear svg { width: 16px; height: 16px; }
+
+/* ---- Popover --------------------------------------------------- */
+/* JS places it (position: fixed) under the trigger; the [popover]
+   UA defaults (inset: 0, margin: auto, border, padding) are reset. */
+.hb-icon-picker__popover {
+  position: fixed;
+  inset: auto;
+  z-index: var(--hb-z-dropdown, 1000);
+  box-sizing: border-box;
+  width: min(var(--hb-icon-picker-width, 360px), calc(100vw - 16px));
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius);
+  background: var(--_bg);
+  color: var(--_fg);
+  box-shadow: var(--hb-icon-picker-shadow, var(--hb-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.18)));
+  overflow: visible;
+}
+.hb-icon-picker__popover[hidden],
+.hb-icon-picker__popover[popover]:not(:popover-open) {
+  display: none;
+}
+
+.hb-icon-picker__search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius);
+  background: var(--_bg);
+  color: var(--_fg);
+  font: inherit;
+}
+.hb-icon-picker__status {
+  margin: 6px 2px;
+  font-size: 0.75em;
+  color: var(--_muted);
+}
+
+.hb-icon-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--_cell), 1fr));
+  gap: 2px;
+  max-height: var(--hb-icon-picker-max-height, 288px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hb-icon-picker__option {
+  display: grid;
+  place-items: center;
+  height: var(--_cell);
+  border-radius: calc(var(--_radius) - 2px);
+  cursor: pointer;
+  color: var(--_fg);
+}
+.hb-icon-picker__option svg { width: 20px; height: 20px; }
+.hb-icon-picker__option.is-active { background: var(--_hover); box-shadow: inset 0 0 0 2px var(--_accent); }
+.hb-icon-picker__option[aria-selected="true"] { background: var(--_accent-soft); color: var(--_accent); }
+
+.hb-icon-picker__more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--_radius);
+  background: var(--_hover);
+  color: var(--_fg);
+  font: inherit;
+  font-size: 0.8125em;
+  cursor: pointer;
+}
+.hb-icon-picker__more[hidden] { display: none; }

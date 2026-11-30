@@ -1,0 +1,168 @@
+/* ============================================================
+   HB Labs — Carousel (pairs with js/public/carousel.js)
+   Standalone: include it with or without tokens.css. Every value
+   reads a --hb-carousel-* property first, then the design token,
+   then a plain fallback, so a site themes it by setting the
+   --hb-carousel-* properties on .hb-carousel (or any ancestor):
+
+     .reviews {
+       --hb-carousel-per-view: 3;
+       --hb-carousel-gap: 24px;
+       --hb-carousel-dot: #d9cbb8;
+       --hb-carousel-dot-active: #b5532a;
+     }
+
+   Without JS the track is a plain horizontally scrollable,
+   snapping list; dots and prev/next appear once the script has
+   enhanced it ([data-hb-carousel-ready]).
+   ============================================================ */
+
+.hb-carousel {
+  position: relative;
+}
+
+.hb-carousel__track {
+  --_gap: var(--hb-carousel-gap, 16px);
+  --_per-view: var(--hb-carousel-per-view, 1);
+  display: flex;
+  gap: var(--_gap);
+  list-style: none;
+  margin: 0;
+  padding: var(--hb-carousel-padding-block, 4px) var(--hb-carousel-padding-inline, 0px);
+  scroll-padding-inline: var(--hb-carousel-padding-inline, 0px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hb-carousel__track > * {
+  /* --hb-carousel-slide-size wins; otherwise per-view slides share
+     the visible width (gaps subtracted). */
+  flex: 0 0 var(--hb-carousel-slide-size,
+    calc((100% - (var(--_per-view) - 1) * var(--_gap)) / var(--_per-view)));
+  min-width: 0;
+  scroll-snap-align: var(--hb-carousel-snap-align, start);
+}
+
+/* Enhanced: hide the scrollbar (dots + drag + keys replace it) and
+   show the drag affordance. Without JS the scrollbar stays, since it
+   is then the only visible hint that there is more to the right. */
+.hb-carousel[data-hb-carousel-ready] .hb-carousel__track {
+  scrollbar-width: none;
+  cursor: grab;
+}
+.hb-carousel[data-hb-carousel-ready] .hb-carousel__track::-webkit-scrollbar {
+  display: none;
+}
+.hb-carousel.is-dragging .hb-carousel__track {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hb-carousel.is-dragging .hb-carousel__track a,
+.hb-carousel.is-dragging .hb-carousel__track img {
+  pointer-events: none;
+}
+
+.hb-carousel__track:focus-visible {
+  outline: 2px solid var(--hb-carousel-focus, var(--hb-accent, currentColor));
+  outline-offset: 2px;
+}
+
+/* ---- Dots ---------------------------------------------------- */
+.hb-carousel__dots {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--hb-carousel-dot-gap, 2px);
+  list-style: none;
+  margin: var(--hb-carousel-dots-margin, 12px 0 0);
+  padding: 0;
+}
+.hb-carousel__dots[hidden] { display: none; }
+.hb-carousel:not([data-hb-carousel-ready]) .hb-carousel__dots {
+  visibility: hidden; /* server-rendered placeholder keeps its height */
+}
+
+/* The button is a 24px hit target; the visible dot is ::before, a
+   pill whose width animates when it becomes the current one. */
+.hb-carousel__dot {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hb-carousel__dot::before {
+  content: "";
+  display: block;
+  width: var(--hb-carousel-dot-size, 8px);
+  height: var(--hb-carousel-dot-size, 8px);
+  border-radius: 999px;
+  background: var(--hb-carousel-dot, var(--hb-ink-3, color-mix(in srgb, currentColor 25%, transparent)));
+  transition:
+    width var(--hb-carousel-duration, 320ms) var(--hb-carousel-ease, var(--hb-ease-emphasized, cubic-bezier(0.2, 0, 0, 1))),
+    background-color var(--hb-carousel-duration, 320ms) var(--hb-carousel-ease, var(--hb-ease-emphasized, cubic-bezier(0.2, 0, 0, 1)));
+}
+.hb-carousel__dot:hover::before {
+  background: var(--hb-carousel-dot-hover, var(--hb-ink-4, color-mix(in srgb, currentColor 45%, transparent)));
+}
+.hb-carousel__dot[aria-current="true"]::before {
+  width: var(--hb-carousel-dot-active-width, 24px);
+  background: var(--hb-carousel-dot-active, var(--hb-accent, currentColor));
+}
+.hb-carousel__dot:focus-visible {
+  outline: 2px solid var(--hb-carousel-focus, var(--hb-accent, currentColor));
+  outline-offset: 0;
+}
+
+/* ---- Prev / next / play-pause (optional) --------------------- */
+.hb-carousel__nav {
+  position: absolute;
+  top: var(--hb-carousel-nav-top, 50%);
+  transform: translateY(-50%);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--hb-carousel-nav-size, 40px);
+  height: var(--hb-carousel-nav-size, 40px);
+  padding: 0;
+  border: 1px solid var(--hb-carousel-nav-border, var(--hb-line-strong, rgba(0, 0, 0, 0.12)));
+  border-radius: 999px;
+  background: var(--hb-carousel-nav-bg, var(--hb-glass-bg-strong, rgba(255, 255, 255, 0.9)));
+  color: var(--hb-carousel-nav-fg, var(--hb-ink-7, currentColor));
+  box-shadow: var(--hb-carousel-nav-shadow, var(--hb-shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.12)));
+  cursor: pointer;
+  transition: background-color var(--hb-carousel-duration, 320ms), opacity var(--hb-carousel-duration, 320ms);
+}
+.hb-carousel__nav:hover {
+  background: var(--hb-carousel-nav-bg-hover, var(--hb-ink-1, #fff));
+}
+.hb-carousel__nav:focus-visible {
+  outline: 2px solid var(--hb-carousel-focus, var(--hb-accent, currentColor));
+  outline-offset: 2px;
+}
+.hb-carousel__nav--prev { left: var(--hb-carousel-nav-inset, 8px); }
+.hb-carousel__nav--next { right: var(--hb-carousel-nav-inset, 8px); }
+.hb-carousel__nav[hidden],
+.hb-carousel:not([data-hb-carousel-ready]) .hb-carousel__nav,
+.hb-carousel:not([data-hb-carousel-ready]) [data-hb-carousel-toggle] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-carousel__track { scroll-behavior: auto; }
+  .hb-carousel__dot::before,
+  .hb-carousel__nav { transition: none; }
+}

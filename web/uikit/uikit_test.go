@@ -145,6 +145,17 @@ func TestFS_ExposesPublicScripts(t *testing.T) {
 		"js/public/theme.js": {"theme-toggle"},
 		"js/public/copy.js":  {".hb-code", "hb-code__copy", "data-copy-label", "data-copied-label"},
 		"js/public/csrf.js":  {"data-csrf-form"},
+		"js/public/carousel.js": {
+			"[data-hb-carousel]", ".hb-carousel__track", ".hb-carousel__dots", "hb-carousel__dot",
+			"data-autoplay", "data-resume", "data-hb-carousel-prev", "data-hb-carousel-next",
+			"data-hb-carousel-toggle", "data-hb-carousel-ready", "aria-roledescription", "aria-current",
+			"prefers-reduced-motion", "visibilitychange", "window.hbCarousel",
+		},
+		"js/public/icon-picker.js": {
+			"input[data-hb-icon-picker]", "data-index", "data-sprite", "icons/lucide-index.json",
+			"icons/lucide-sprite.svg", "showPopover", `"listbox"`, `"combobox"`, "aria-activedescendant",
+			"window.hbIconPicker",
+		},
 	}
 	for path, hooks := range want {
 		body, err := fs.ReadFile(FS, path)
@@ -170,6 +181,43 @@ func TestComponentsCSS_FormAndContentClasses(t *testing.T) {
 	for _, class := range []string{".hb-code ", ".hb-code__copy", ".hb-shot", ".hb-honeypot"} {
 		if !strings.Contains(string(body), class) {
 			t.Errorf("components.css missing %s", class)
+		}
+	}
+}
+
+// TestStandaloneComponentCSS pins the class and custom-property
+// contract of the carousel and icon picker sheets, which sites
+// include on their own (with or without tokens.css).
+func TestStandaloneComponentCSS(t *testing.T) {
+	want := map[string][]string{
+		"css/carousel.css": {
+			".hb-carousel__track", ".hb-carousel__dot", ".hb-carousel__nav--prev", ".hb-carousel__nav--next",
+			"[data-hb-carousel-ready]", ".is-dragging", `[aria-current="true"]`,
+			"--hb-carousel-per-view", "--hb-carousel-gap", "--hb-carousel-dot,", "--hb-carousel-dot-active",
+			"prefers-reduced-motion",
+		},
+		"css/icon-picker.css": {
+			".hb-icon-picker__trigger", ".hb-icon-picker__popover", ".hb-icon-picker__grid",
+			".hb-icon-picker__option", ":popover-open", "--hb-icon-picker-accent", "--hb-icon-picker-cell",
+		},
+	}
+	for path, needles := range want {
+		body, err := fs.ReadFile(FS, path)
+		if err != nil {
+			t.Errorf("read %s: %v", path, err)
+			continue
+		}
+		for _, n := range needles {
+			if !strings.Contains(string(body), n) {
+				t.Errorf("%s missing %q", path, n)
+			}
+		}
+		// Standalone: every token use needs a fallback, so the sheet
+		// works on a site that does not load tokens.css.
+		for _, line := range strings.Split(string(body), "\n") {
+			if i := strings.Index(line, "var(--hb-"); i >= 0 && !strings.Contains(line[i:], ",") {
+				t.Errorf("%s: token without fallback: %s", path, strings.TrimSpace(line))
+			}
 		}
 	}
 }
