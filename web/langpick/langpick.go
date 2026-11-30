@@ -98,3 +98,17 @@ func Name(code string) string {
 	}
 	return code
 }
+
+// ogLocales are the Open Graph locales (language_TERRITORY) of the
+// languages HB Labs sites serve. English is British: the sites are
+// European.
+var ogLocales = map[string]string{"de": "de_DE", "en": "en_GB", "es": "es_ES"}
+
+// OGLocale returns the og:locale value for code ("de" → "de_DE"), or
+// code itself when it is not known.
+func OGLocale(code string) string {
+	if l, ok := ogLocales[code]; ok {
+		return l
+	}
+	return code
+}

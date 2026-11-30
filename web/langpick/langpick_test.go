@@ -63,3 +63,11 @@ func TestEndonymsNonEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestOGLocale(t *testing.T) {
+	for code, want := range map[string]string{"de": "de_DE", "en": "en_GB", "es": "es_ES", "pt-BR": "pt-BR"} {
+		if got := OGLocale(code); got != want {
+			t.Errorf("OGLocale(%q) = %q, want %q", code, got, want)
+		}
+	}
+}

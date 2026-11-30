@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"html/template"
 	"strings"
+
+	"github.com/hblabs-co/kit/web/langpick"
 )
 
 // iconDefaultStroke is the Feather-default stroke width applied by
@@ -62,6 +64,10 @@ func (s *Site) buildFuncMap() template.FuncMap {
 		// hardcode paths in templates. Delegates to PageURL so
 		// templates and the sitemap generator agree on the format.
 		"pageURL": PageURL,
+
+		// ogLocale maps a site language to its og:locale ("de" →
+		// "de_DE"), see langpick.OGLocale.
+		"ogLocale": langpick.OGLocale,
 
 		// canonical returns the absolute URL of the current page on
 		// the configured CanonicalHost. Used for og:url, canonical
