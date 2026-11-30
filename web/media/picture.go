@@ -65,7 +65,9 @@ func Picture(img *Image, o PictureOptions) template.HTML { return Renderer{}.Pic
 // Picture renders responsive markup for img: an AVIF <source> when
 // every variant has one, a WebP <source>, and an <img> carrying the
 // intrinsic size (no layout shift), the alt text, lazy or LCP loading
-// hints and the colour + LQIP as background while loading.
+// hints and the colour + LQIP as background while loading. When the
+// manifest knows the image's edge tone, the <picture> carries it as
+// data-tone="light" | "dark" (see EdgeTone).
 //
 // A nil img, or one without variants, renders an empty <span
 // data-media-missing role="img"> with the alt text as aria-label, so
@@ -89,7 +91,11 @@ func (r Renderer) Picture(img *Image, o PictureOptions) template.HTML {
 		fw = DefaultFallbackWidth
 	}
 	var b strings.Builder
-	b.WriteString("<picture" + class + ">")
+	tone := ""
+	if img.Tone != "" {
+		tone = ` data-tone="` + esc(img.Tone) + `"`
+	}
+	b.WriteString("<picture" + class + tone + ">")
 	if avif := r.Srcset(img, true); avif != "" {
 		b.WriteString(`<source type="image/avif" srcset="` + esc(avif) + `" sizes="` + esc(sizes) + `">`)
 	}

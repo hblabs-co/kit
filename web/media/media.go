@@ -17,6 +17,7 @@
 //	      "width": 1600, "height": 900,
 //	      "color": "#874aba",
 //	      "lqip": "data:image/webp;base64,…",
+//	      "tone": "dark",
 //	      "variants": [{"w": 400, "h": 225, "webp": "events/a/cover-400.<hash>.webp", "avif": "…"}],
 //	      "og": {"path": "events/a/cover-og.<hash>.jpg", "w": 1200, "h": 630}
 //	    }
@@ -58,14 +59,19 @@ type Manifest struct {
 
 // Image is one source picture and its derivatives.
 type Image struct {
-	Source     string    `json:"source"`      // source path relative to the site root
-	SourceHash string    `json:"source_hash"` // sha256 of the source bytes (incremental builds)
-	Width      int       `json:"width"`       // intrinsic width after EXIF orientation
-	Height     int       `json:"height"`
-	Color      string    `json:"color"` // average colour, "#rrggbb"
-	LQIP       string    `json:"lqip"`  // tiny blurred data: URI
-	Variants   []Variant `json:"variants"`
-	OG         *OGImage  `json:"og,omitempty"` // social share card, when the build made one
+	Source     string `json:"source"`      // source path relative to the site root
+	SourceHash string `json:"source_hash"` // sha256 of the source bytes (incremental builds)
+	Width      int    `json:"width"`       // intrinsic width after EXIF orientation
+	Height     int    `json:"height"`
+	Color      string `json:"color"` // average colour, "#rrggbb"
+	LQIP       string `json:"lqip"`  // tiny blurred data: URI
+	// Tone is the brightness of the image's outer frame, ToneLight or
+	// ToneDark (EdgeTone); empty in manifests written before the field
+	// existed. Picture exposes it as data-tone so a site can outline a
+	// light photo that would otherwise melt into a light card.
+	Tone     string    `json:"tone,omitempty"`
+	Variants []Variant `json:"variants"`
+	OG       *OGImage  `json:"og,omitempty"` // social share card, when the build made one
 }
 
 // Variant is one width of the ladder, smallest first. Paths are
