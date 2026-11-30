@@ -17,7 +17,7 @@ versioned on its own. Apps import tagged versions instead of copying the code.
 | Module (import path prefix) | What it is | External dependencies |
 |---|---|---|
 | `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
-| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, icon picker), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
+| `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, icon picker, icon motion), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest, `<picture>` rendering, immutable media handler), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli |
 | `github.com/hblabs-co/kit/natsx` | NATS / JetStream bus: connect, ensure streams, durable subscribe with backoff, publish with message id, core-NATS fan-out (`PublishCore`, `SubscribeCore`) | nats.go |
 | `github.com/hblabs-co/kit/mongo` | MongoDB wrapper (`Open`, `Module`, key/value datasource), duplicate-key helpers, declarative index manifests (`IndexSpec`, `Reconcile`, `FindSpec`, `ValidateManifest`) | mongo-driver v2 |
 | `github.com/hblabs-co/kit/objectstore` | MinIO / S3 client wrapper: bucket setup, `Put` / `Get`, `List`, `Stat`, `Delete`, server-side `Copy`, `ErrNotFound` | minio-go |
@@ -148,6 +148,50 @@ Theming properties (default in parentheses): `--hb-carousel-per-view`
 `--hb-carousel-nav-fg`, `--hb-carousel-nav-border`,
 `--hb-carousel-nav-shadow`, `--hb-carousel-nav-top` (50%),
 `--hb-carousel-nav-inset` (8px).
+
+### Icon motion
+
+`css/icon-motion.css` (CSS only, standalone) gives the inline icons
+small per-icon animations. Wrap the icon in any element with
+`data-hb-icon-motion="<icon name>"`, or let `uikit.MotionIcon` /
+`{{ motionIcon "disc-3" 32 }}` render the wrapper:
+
+```html
+<link rel="stylesheet" href="{{ asset "uikit/css/icon-motion.css" }}">
+
+<a class="card" href="…" data-hb-motion-host>
+  <span class="card-icon" data-hb-icon-motion="disc-3" aria-hidden="true">{{ icon "disc-3" 28 }}</span>
+  …
+</a>
+```
+
+- Idle: a slow loop or an occasional gesture every few seconds.
+  `data-hb-icon-motion-idle="off"` on the wrapper or an ancestor keeps
+  the icon still until it is active.
+- Active (stronger, continuous): while the wrapper is hovered, or while
+  an ancestor with class `hb-motion-host` or `data-hb-motion-host` is
+  hovered or holds focus.
+- What moves: `disc` / `disc-2` / `disc-3` spin; `cassette-tape` reels
+  turn in place; `sun` rays turn (core breathes when active);
+  `lightbulb` flickers on and glows; `mic` / `mic-vocal` wobble like a
+  singer; `sofa` bounces with squash and stretch; `piano` keys press
+  left to right; `audio-lines` bars move as equalizer bands;
+  `sparkles` twinkle; `music` / `eighth-note(s)` bob; `camera` shutters
+  with a flash; `users` heads nod; `party-popper` kicks and pops
+  confetti; `flower-2` and `drama` sway. Any other name (or an empty
+  attribute) gets a small float.
+- Parts move with `transform-box: fill-box` (or `view-box` for rays)
+  and an explicit origin; only transform, opacity, fill-opacity and
+  filter animate, inside the SVG, so there is no layout shift. Under
+  `prefers-reduced-motion: reduce` every icon is static.
+
+Theming properties (default in parentheses), on the wrapper or any
+ancestor: `--hb-icon-motion-cycle` (5s, occasional gesture period),
+`--hb-icon-motion-beat` (1.1s, active loop), `--hb-icon-motion-spin`
+(9s), `--hb-icon-motion-spin-slow` (32s, sun rays),
+`--hb-icon-motion-spin-hover` (1.2s), `--hb-icon-motion-eq` (1.8s),
+`--hb-icon-motion-delay` (0s, stagger a grid),
+`--hb-icon-motion-glow` (currentColor).
 
 ### Lucide icons
 

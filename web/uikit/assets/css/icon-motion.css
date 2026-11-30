@@ -1,0 +1,482 @@
+/* ============================================================
+   HB Labs — Icon motion (CSS only, no JS)
+   Per-icon micro-animations for the inline Lucide / IconSet SVGs
+   that {{ icon "name" size }} renders. Standalone: include it with
+   or without tokens.css.
+
+   Markup contract: wrap the icon in any element carrying
+   data-hb-icon-motion="<icon name>" (uikit.MotionIcon renders that
+   wrapper for you):
+
+     <span data-hb-icon-motion="disc-3">{{ icon "disc-3" 32 }}</span>
+
+   Two modes:
+     idle   — always on: a slow loop (disc, cassette, sun, audio
+              lines) or an occasional gesture every few seconds
+              (mic, sofa, piano, bulb, …).
+     active — stronger, continuous version while the wrapper is
+              hovered, or while any ancestor with class
+              .hb-motion-host or attribute [data-hb-motion-host] is
+              hovered or holds focus (make the whole card the host).
+   data-hb-icon-motion-idle="off" on the wrapper (or an ancestor)
+   keeps the icon still until it is active.
+
+   A name without a dedicated rule (or an empty attribute) gets a
+   small generic float. Under prefers-reduced-motion every icon is
+   static. Only transform, opacity, fill-opacity and filter are
+   animated, all inside the SVG, so nothing shifts the layout.
+
+   Theming (default in parentheses), on the wrapper or any ancestor:
+     --hb-icon-motion-cycle      (5s)    occasional gesture period
+     --hb-icon-motion-beat       (1.1s)  active loop period
+     --hb-icon-motion-spin       (9s)    idle rotation (discs, reels)
+     --hb-icon-motion-spin-slow  (32s)   idle rotation (sun rays)
+     --hb-icon-motion-spin-hover (1.2s)  active rotation
+     --hb-icon-motion-eq         (1.8s)  idle equalizer period
+     --hb-icon-motion-delay      (0s)    start offset, to stagger a grid
+     --hb-icon-motion-glow       (currentColor) bulb / flash glow
+
+   Parts are moved with transform-box: fill-box (own bounding box)
+   or view-box (the 24×24 grid) and an explicit transform-origin, so
+   reels turn in place and rays turn around the icon centre.
+   ============================================================ */
+
+[data-hb-icon-motion] {
+  --_im-cycle: var(--hb-icon-motion-cycle, 5s);
+  --_im-beat: var(--hb-icon-motion-beat, 1.1s);
+  --_im-spin: var(--hb-icon-motion-spin, 9s);
+  --_im-spin-slow: var(--hb-icon-motion-spin-slow, 32s);
+  --_im-spin-hover: var(--hb-icon-motion-spin-hover, 1.2s);
+  --_im-eq: var(--hb-icon-motion-eq, 1.8s);
+  --_im-delay: var(--hb-icon-motion-delay, 0s);
+  --_im-glow: var(--hb-icon-motion-glow, currentColor);
+  --_im-play: running;
+}
+[data-hb-icon-motion-idle="off"],
+[data-hb-icon-motion-idle="off"] [data-hb-icon-motion] {
+  --_im-play: paused;
+}
+
+/* uikit.MotionIcon wrapper: keep the icon box exactly the SVG's. */
+.hb-icon-motion {
+  display: inline-flex;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+[data-hb-icon-motion] > svg {
+  overflow: visible;
+  transform-origin: 50% 50%;
+}
+[data-hb-icon-motion] > svg * {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+/* ---- generic fallback: a small float ---------------------------- */
+
+[data-hb-icon-motion] > svg {
+  animation: hb-im-float var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-float-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* Icons whose parts move keep the SVG itself still. */
+:is([data-hb-icon-motion="cassette-tape"], [data-hb-icon-motion="sun"],
+    [data-hb-icon-motion="audio-lines"], [data-hb-icon-motion="sparkles"],
+    [data-hb-icon-motion="stars"], [data-hb-icon-motion="users"]) > svg,
+:is([data-hb-icon-motion="cassette-tape"], [data-hb-icon-motion="sun"],
+    [data-hb-icon-motion="audio-lines"], [data-hb-icon-motion="sparkles"],
+    [data-hb-icon-motion="stars"], [data-hb-icon-motion="users"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: none;
+}
+
+/* ---- disc, disc-2, disc-3: the record spins ---------------------- */
+
+:is([data-hb-icon-motion="disc"], [data-hb-icon-motion="disc-2"], [data-hb-icon-motion="disc-3"]) > svg {
+  animation: hb-im-spin var(--_im-spin) linear var(--_im-delay) infinite var(--_im-play);
+}
+:is([data-hb-icon-motion="disc"], [data-hb-icon-motion="disc-2"], [data-hb-icon-motion="disc-3"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-spin var(--_im-spin-hover) linear infinite running;
+}
+
+/* ---- cassette-tape: both reels turn in place ----------------------
+   A stroked circle looks the same at any angle, so each reel gets one
+   gap (butt caps keep it open) that makes the turn visible.
+   r=2 → circumference 12.566 = 10.366 + 2.2. */
+
+[data-hb-icon-motion="cassette-tape"] > svg > circle {
+  stroke-dasharray: 10.366 2.2;
+  stroke-linecap: butt;
+  animation: hb-im-spin var(--_im-spin) linear var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="cassette-tape"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > circle {
+  animation: hb-im-spin var(--_im-spin-hover) linear infinite running;
+}
+
+/* ---- sun: the rays turn around the centre, the core breathes ------ */
+
+[data-hb-icon-motion="sun"] > svg > :not(circle) {
+  transform-box: view-box;
+  animation: hb-im-spin var(--_im-spin-slow) linear var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="sun"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :not(circle) {
+  animation: hb-im-spin calc(var(--_im-spin-hover) * 3) linear infinite running;
+}
+[data-hb-icon-motion="sun"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > circle {
+  animation: hb-im-breathe var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- lightbulb: the glass flickers on, then glows ---------------- */
+
+[data-hb-icon-motion="lightbulb"] > svg > :first-child {
+  fill: currentColor;
+  fill-opacity: 0;
+  animation: hb-im-flicker var(--_im-cycle) linear var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="lightbulb"] > svg {
+  animation: hb-im-glow var(--_im-cycle) linear var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="lightbulb"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :first-child {
+  animation: hb-im-lit var(--_im-beat) ease-in-out infinite running;
+}
+[data-hb-icon-motion="lightbulb"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-glow-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- mic, mic-vocal: a singer's wobble from the bottom ------------ */
+
+:is([data-hb-icon-motion="mic"], [data-hb-icon-motion="mic-vocal"], [data-hb-icon-motion="mic-2"]) > svg {
+  transform-origin: 50% 85%;
+  animation: hb-im-sing var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+:is([data-hb-icon-motion="mic"], [data-hb-icon-motion="mic-vocal"], [data-hb-icon-motion="mic-2"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-sing-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- sofa: a little bounce with squash and stretch --------------- */
+
+[data-hb-icon-motion="sofa"] > svg {
+  transform-origin: 50% 90%;
+  animation: hb-im-bounce var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="sofa"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-bounce-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- piano: the four key lines press down one after another,
+   left to right (paths 6, 1, 2, 3 in Lucide's markup); the whole
+   piano bobs gently. */
+
+[data-hb-icon-motion="piano"] > svg > :nth-child(6) { --_k: 0s; }
+[data-hb-icon-motion="piano"] > svg > :nth-child(1) { --_k: .12s; }
+[data-hb-icon-motion="piano"] > svg > :nth-child(2) { --_k: .24s; }
+[data-hb-icon-motion="piano"] > svg > :nth-child(3) { --_k: .36s; }
+[data-hb-icon-motion="piano"] > svg > :is(:nth-child(-n+3), :nth-child(6)) {
+  animation: hb-im-key var(--_im-cycle) ease-in-out calc(var(--_im-delay) + var(--_k)) infinite var(--_im-play);
+}
+[data-hb-icon-motion="piano"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :is(:nth-child(-n+3), :nth-child(6)) {
+  animation: hb-im-key-loop var(--_im-beat) ease-in-out var(--_k) infinite running;
+}
+
+/* ---- audio-lines: every bar is its own equalizer band ------------ */
+
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(1) { --_k: -.9s; }
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(2) { --_k: -.3s; }
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(3) { --_k: -1.2s; }
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(4) { --_k: -.6s; }
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(5) { --_k: -1.5s; }
+[data-hb-icon-motion="audio-lines"] > svg > :nth-child(6) { --_k: -.15s; }
+[data-hb-icon-motion="audio-lines"] > svg > * {
+  animation: hb-im-eq var(--_im-eq) ease-in-out calc(var(--_im-delay) + var(--_k, 0s)) infinite var(--_im-play);
+}
+[data-hb-icon-motion="audio-lines"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > * {
+  animation: hb-im-eq-loop calc(var(--_im-eq) / 2.4) ease-in-out calc(var(--_k, 0s) / 2.4) infinite running;
+}
+
+/* ---- sparkles: the big star twinkles, the small ones blink after - */
+
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]) > svg > :nth-child(1) { --_k: 0s; }
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]) > svg > :nth-child(n+2) { --_k: .25s; }
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]) > svg > :nth-child(n+4) { --_k: .5s; }
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]) > svg > :first-child {
+  animation: hb-im-twinkle var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]) > svg > :nth-child(n+2) {
+  animation: hb-im-blink var(--_im-cycle) ease-in-out calc(var(--_im-delay) + var(--_k)) infinite var(--_im-play);
+}
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :first-child {
+  animation: hb-im-twinkle-loop var(--_im-beat) ease-in-out infinite running;
+}
+:is([data-hb-icon-motion="sparkles"], [data-hb-icon-motion="stars"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :nth-child(n+2) {
+  animation: hb-im-blink-loop var(--_im-beat) ease-in-out var(--_k) infinite running;
+}
+
+/* ---- music notes: a bob with a tilt ------------------------------ */
+
+:is([data-hb-icon-motion="music"], [data-hb-icon-motion="music-2"],
+    [data-hb-icon-motion="eighth-note"], [data-hb-icon-motion="eighth-notes"]) > svg {
+  animation: hb-im-bob var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+:is([data-hb-icon-motion="music"], [data-hb-icon-motion="music-2"],
+    [data-hb-icon-motion="eighth-note"], [data-hb-icon-motion="eighth-notes"]):is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-bob-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- camera: the lens shutters and the flash fires --------------- */
+
+[data-hb-icon-motion="camera"] > svg {
+  animation: hb-im-flash var(--_im-cycle) ease-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="camera"] > svg > circle {
+  animation: hb-im-shutter var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="camera"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-flash-loop var(--_im-beat) ease-out infinite running;
+}
+[data-hb-icon-motion="camera"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > circle {
+  animation: hb-im-shutter-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- users: the heads nod, the second one a beat later ----------
+   Matches the head circle and the second head's arc in both the
+   IconSet and the Lucide markup. */
+
+[data-hb-icon-motion="users"] > svg > :is(circle, path[d^="M16 3.1"]) {
+  animation: hb-im-nod var(--_im-cycle) ease-in-out calc(var(--_im-delay) + var(--_k, 0s)) infinite var(--_im-play);
+}
+[data-hb-icon-motion="users"] > svg > path[d^="M16 3.1"] { --_k: .18s; }
+[data-hb-icon-motion="users"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :is(circle, path[d^="M16 3.1"]) {
+  animation: hb-im-nod-loop var(--_im-beat) ease-in-out var(--_k, 0s) infinite running;
+}
+
+/* ---- party-popper: the cone kicks, the confetti pops ------------- */
+
+[data-hb-icon-motion="party-popper"] > svg {
+  transform-origin: 10% 90%;
+  animation: hb-im-kick var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="party-popper"] > svg > :nth-child(2) { --_k: .08s; }
+[data-hb-icon-motion="party-popper"] > svg > :nth-child(3) { --_k: .2s; }
+[data-hb-icon-motion="party-popper"] > svg > :nth-child(4) { --_k: .14s; }
+[data-hb-icon-motion="party-popper"] > svg > :nth-child(5) { --_k: .26s; }
+[data-hb-icon-motion="party-popper"] > svg > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) {
+  animation: hb-im-confetti var(--_im-cycle) ease-out calc(var(--_im-delay) + var(--_k)) infinite var(--_im-play);
+}
+[data-hb-icon-motion="party-popper"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-kick-loop var(--_im-beat) ease-in-out infinite running;
+}
+[data-hb-icon-motion="party-popper"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) {
+  animation: hb-im-confetti-loop var(--_im-beat) ease-out var(--_k) infinite running;
+}
+
+/* ---- flower-2: sways on its stem; drama: the masks tilt ---------- */
+
+[data-hb-icon-motion="flower-2"] > svg {
+  transform-origin: 50% 95%;
+  animation: hb-im-sway var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="flower-2"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-sway-loop var(--_im-beat) ease-in-out infinite running;
+}
+[data-hb-icon-motion="drama"] > svg {
+  animation: hb-im-sway var(--_im-cycle) ease-in-out var(--_im-delay) infinite var(--_im-play);
+}
+[data-hb-icon-motion="drama"]:is(:hover, :where(.hb-motion-host, [data-hb-motion-host]):is(:hover, :focus-within) *) > svg {
+  animation: hb-im-sway-loop var(--_im-beat) ease-in-out infinite running;
+}
+
+/* ---- reduced motion: everything static ----------------------------
+   !important so the stronger hover selectors cannot win back. */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hb-icon-motion] > svg,
+  [data-hb-icon-motion] > svg * {
+    animation: none !important;
+  }
+}
+
+/* ---- keyframes ------------------------------------------------------
+   Occasional gestures play in the first ~30% of the cycle and rest
+   for the remainder; the -loop variants are continuous. */
+
+@keyframes hb-im-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes hb-im-float {
+  0%, 32%, 100% { transform: translateY(0); }
+  12% { transform: translateY(-9%); }
+  22% { transform: translateY(2%); }
+}
+@keyframes hb-im-float-loop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10%); }
+}
+
+@keyframes hb-im-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
+@keyframes hb-im-flicker {
+  0%, 46%, 100% { fill-opacity: 0; }
+  3% { fill-opacity: .45; }
+  5% { fill-opacity: .08; }
+  8% { fill-opacity: .5; }
+  10% { fill-opacity: .15; }
+  14%, 34% { fill-opacity: .4; }
+}
+@keyframes hb-im-glow {
+  0%, 46%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  8% { filter: drop-shadow(0 0 3px var(--_im-glow)); }
+  10% { filter: drop-shadow(0 0 0 transparent); }
+  14%, 34% { filter: drop-shadow(0 0 4px var(--_im-glow)); }
+}
+@keyframes hb-im-lit {
+  0%, 100% { fill-opacity: .35; }
+  50% { fill-opacity: .55; }
+}
+@keyframes hb-im-glow-loop {
+  0%, 100% { filter: drop-shadow(0 0 3px var(--_im-glow)); }
+  50% { filter: drop-shadow(0 0 7px var(--_im-glow)); }
+}
+
+@keyframes hb-im-sing {
+  0%, 30%, 100% { transform: rotate(0); }
+  4% { transform: rotate(-10deg); }
+  9% { transform: rotate(8deg); }
+  14% { transform: rotate(-6deg); }
+  19% { transform: rotate(4deg); }
+  25% { transform: rotate(-1deg); }
+}
+@keyframes hb-im-sing-loop {
+  0%, 100% { transform: rotate(-9deg) translateY(0); }
+  25% { transform: rotate(0) translateY(-6%); }
+  50% { transform: rotate(9deg) translateY(0); }
+  75% { transform: rotate(0) translateY(-6%); }
+}
+
+@keyframes hb-im-bounce {
+  0%, 30%, 100% { transform: translateY(0) scale(1, 1); }
+  5% { transform: translateY(0) scale(1.08, .86); }
+  12% { transform: translateY(-14%) scale(.95, 1.07); }
+  19% { transform: translateY(0) scale(1.06, .92); }
+  25% { transform: translateY(0) scale(.99, 1.02); }
+}
+@keyframes hb-im-bounce-loop {
+  0%, 100% { transform: translateY(0) scale(1.07, .9); }
+  45% { transform: translateY(-16%) scale(.95, 1.07); }
+  75% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes hb-im-key {
+  0%, 9%, 100% { transform: translateY(0); }
+  3% { transform: translateY(1.8px); }
+}
+@keyframes hb-im-key-loop {
+  0%, 36%, 100% { transform: translateY(0); }
+  14% { transform: translateY(2px); }
+}
+
+@keyframes hb-im-eq {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(.65); }
+}
+@keyframes hb-im-eq-loop {
+  0%, 100% { transform: scaleY(1.15); }
+  50% { transform: scaleY(.35); }
+}
+
+@keyframes hb-im-twinkle {
+  0%, 30%, 100% { transform: rotate(0) scale(1); }
+  8% { transform: rotate(0) scale(.78); }
+  18% { transform: rotate(20deg) scale(1.14); }
+}
+@keyframes hb-im-twinkle-loop {
+  0%, 100% { transform: rotate(0) scale(1); }
+  50% { transform: rotate(15deg) scale(.82); }
+}
+@keyframes hb-im-blink {
+  0%, 24%, 100% { transform: scale(1); opacity: 1; }
+  10% { transform: scale(.2); opacity: .2; }
+}
+@keyframes hb-im-blink-loop {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.2); opacity: .2; }
+}
+
+@keyframes hb-im-bob {
+  0%, 32%, 100% { transform: translateY(0) rotate(0); }
+  8% { transform: translateY(-9%) rotate(-8deg); }
+  18% { transform: translateY(-4%) rotate(6deg); }
+}
+@keyframes hb-im-bob-loop {
+  0%, 100% { transform: translateY(0) rotate(-7deg); }
+  50% { transform: translateY(-10%) rotate(7deg); }
+}
+
+@keyframes hb-im-flash {
+  0%, 14%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  7% { filter: drop-shadow(0 0 6px var(--_im-glow)); }
+}
+@keyframes hb-im-flash-loop {
+  0%, 60%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  25% { filter: drop-shadow(0 0 7px var(--_im-glow)); }
+}
+@keyframes hb-im-shutter {
+  0%, 16%, 100% { transform: scale(1); }
+  5% { transform: scale(.45); }
+  10% { transform: scale(1.15); }
+}
+@keyframes hb-im-shutter-loop {
+  0%, 60%, 100% { transform: scale(1); }
+  20% { transform: scale(.45); }
+  40% { transform: scale(1.15); }
+}
+
+@keyframes hb-im-nod {
+  0%, 26%, 100% { transform: translateY(0); }
+  6% { transform: translateY(1.4px); }
+  12% { transform: translateY(0); }
+  18% { transform: translateY(1px); }
+}
+@keyframes hb-im-nod-loop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.6px); }
+}
+
+@keyframes hb-im-kick {
+  0%, 26%, 100% { transform: rotate(0); }
+  5% { transform: rotate(-9deg); }
+  12% { transform: rotate(5deg); }
+  19% { transform: rotate(-2deg); }
+}
+@keyframes hb-im-kick-loop {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-9deg); }
+  60% { transform: rotate(4deg); }
+}
+@keyframes hb-im-confetti {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  4% { transform: scale(0); opacity: 0; }
+  12% { transform: scale(2.2); opacity: 1; }
+  22% { transform: scale(1); }
+}
+@keyframes hb-im-confetti-loop {
+  0% { transform: scale(0); opacity: 0; }
+  35% { transform: scale(2.2); opacity: 1; }
+  70%, 100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes hb-im-sway {
+  0%, 32%, 100% { transform: rotate(0); }
+  8% { transform: rotate(-8deg); }
+  18% { transform: rotate(6deg); }
+  26% { transform: rotate(-2deg); }
+}
+@keyframes hb-im-sway-loop {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
+}
