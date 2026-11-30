@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -35,7 +36,7 @@ func (s *Site) handleRoot(w http.ResponseWriter, r *http.Request) {
 	// First segment must be a supported lang; otherwise 404. This
 	// also blocks attackers stuffing arbitrary strings into the path
 	// hoping we'll reflect them anywhere.
-	if !contains(s.supportedLangs, first) {
+	if !slices.Contains(s.supportedLangs, first) {
 		s.clearLangCookieIfInvalid(w, r)
 		http.NotFound(w, r)
 		return

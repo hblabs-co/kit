@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"slices"
 
 	"github.com/hblabs-co/kit/core/constants"
 	"github.com/hblabs-co/kit/web/langpick"
@@ -22,60 +23,83 @@ const LangCookie = "hbl_lang"
 // server-side state. http.Cookie.MaxAge expects seconds.
 const langCookieMaxAge = 365 * 24 * 60 * 60
 
-// loadLocales reads locales/<code>.json for every entry in
-// SupportedLangs. A missing file is fatal (we'd silently fall back to
-// the default lang at runtime, leaving translations as raw keys —
-// way better to fail at boot).
-func (s *Site) loadLocales() error {
-	s.locales = map[string]map[string]string{}
-	for _, lang := range s.supportedLangs {
+// Locales is the parsed locales/<lang>.json set (lang → key → text)
+// with the fallback language. The framework's {{ T }} helper uses it;
+// app code that needs translations outside templates (share-card text,
+// JSON-LD, llms.txt) loads its own copy with LoadLocales instead of
+// re-implementing the lookup.
+type Locales struct {
+	byLang map[string]map[string]string
+	def    string
+}
+
+// LoadLocales reads locales/<lang>.json for every lang. A missing or
+// malformed file is an error (we'd silently fall back to the default
+// lang at runtime, leaving translations as raw keys — way better to
+// fail at boot). def is the fallback language of Lookup and T.
+func LoadLocales(fsys fs.FS, langs []string, def string) (*Locales, error) {
+	l := &Locales{byLang: map[string]map[string]string{}, def: def}
+	for _, lang := range langs {
 		path := fmt.Sprintf("locales/%s.json", lang)
-		raw, err := fs.ReadFile(s.fs, path)
+		raw, err := fs.ReadFile(fsys, path)
 		if err != nil {
-			return fmt.Errorf("read %s: %w", path, err)
+			return nil, fmt.Errorf("read %s: %w", path, err)
 		}
 		var m map[string]string
 		if err := json.Unmarshal(raw, &m); err != nil {
-			return fmt.Errorf("parse %s: %w", path, err)
+			return nil, fmt.Errorf("parse %s: %w", path, err)
 		}
-		s.locales[lang] = m
+		l.byLang[lang] = m
 	}
-	return nil
+	return l, nil
 }
 
-// translate looks up `key` in `lang`, falling back to defaultLang and
-// finally to the raw key so a missing translation is visible (rather
-// than silently rendering an empty string). Templates call it via
-// the `T` helper in funcmap.go.
-func (s *Site) translate(lang, key string) string {
-	if v := s.locales[lang][key]; v != "" {
-		return v
+// Lookup returns the non-empty text of key in lang, else in the
+// fallback language; ok=false when neither has it.
+func (l *Locales) Lookup(lang, key string) (string, bool) {
+	if v := l.byLang[lang][key]; v != "" {
+		return v, true
 	}
-	if v := s.locales[s.defaultLang][key]; v != "" {
+	if v := l.byLang[l.def][key]; v != "" {
+		return v, true
+	}
+	return "", false
+}
+
+// T translates key for lang, falling back to the default language and
+// finally to the raw key so a missing translation is visible (rather
+// than silently rendering an empty string). Templates call it as
+// {{ T .Lang "hero.title" }}.
+func (l *Locales) T(lang, key string) string {
+	if v, ok := l.Lookup(lang, key); ok {
 		return v
 	}
 	return key
 }
 
-// pickLang resolves the visitor's preferred language using, in order:
+// PickLang resolves the visitor's preferred language using, in order:
 //
-//  1. The hbl_lang cookie if it points to a still-supported lang.
+//  1. The LangCookie if it points to a still-supported lang.
 //  2. The first Accept-Language tag we can serve, negotiated by
 //     langpick.Negotiate (exact tag, Chinese script variants, then
 //     the primary subtag).
-//  3. The site's DefaultLang.
+//  3. def.
 //
-// We deliberately don't parse quality values (q=...) — the order
-// browsers send is good enough and worth the simpler code.
-func (s *Site) pickLang(r *http.Request) string {
-	if c, _ := r.Cookie(LangCookie); c != nil && contains(s.supportedLangs, c.Value) {
+// The framework uses it for "/"; app routes outside the framework
+// (shortlinks, QR redirects) call it to resolve the language with the
+// same precedence. Quality values (q=...) are deliberately ignored —
+// the order browsers send is good enough and worth the simpler code.
+func PickLang(r *http.Request, langs []string, def string) string {
+	if c, _ := r.Cookie(LangCookie); c != nil && slices.Contains(langs, c.Value) {
 		return c.Value
 	}
-	if lang := langpick.Negotiate(r.Header.Get(constants.HeaderAcceptLanguage), s.supportedLangs); lang != "" {
+	if lang := langpick.Negotiate(r.Header.Get(constants.HeaderAcceptLanguage), langs); lang != "" {
 		return lang
 	}
-	return s.defaultLang
+	return def
 }
+
+func (s *Site) pickLang(r *http.Request) string { return PickLang(r, s.supportedLangs, s.defaultLang) }
 
 // setLangCookie pins the visitor's lang choice for a year. Lax SameSite
 // is fine — the cookie only affects which translation we render and
@@ -99,7 +123,7 @@ func (s *Site) clearLangCookieIfInvalid(w http.ResponseWriter, r *http.Request) 
 	if err != nil || c == nil {
 		return
 	}
-	if contains(s.supportedLangs, c.Value) {
+	if slices.Contains(s.supportedLangs, c.Value) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{

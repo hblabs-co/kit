@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/hblabs-co/kit/web/render"
@@ -81,22 +82,13 @@ func pickNotFoundLang(r *http.Request, supported []string, def string) string {
 	if i := strings.IndexByte(path, '/'); i > 0 {
 		path = path[:i]
 	}
-	if path != "" && langInList(supported, path) {
+	if path != "" && slices.Contains(supported, path) {
 		return path
 	}
-	if c, err := r.Cookie(render.LangCookie); err == nil && langInList(supported, c.Value) {
+	if c, err := r.Cookie(render.LangCookie); err == nil && slices.Contains(supported, c.Value) {
 		return c.Value
 	}
 	return def
-}
-
-func langInList(haystack []string, needle string) bool {
-	for _, h := range haystack {
-		if h == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // captureWriter buffers the inner handler's response so

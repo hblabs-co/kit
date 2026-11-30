@@ -109,6 +109,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -286,7 +287,7 @@ type Site struct {
 
 	pages        map[string]*template.Template // route key ("" for index, "about", ...)
 	dynamicPages []dynamicRoute                // templates whose key contains [param] segments — see dynamic.go
-	locales      map[string]map[string]string  // lang → key → translated string
+	locales      *Locales                      // locales/<lang>.json, see LoadLocales
 	assetVer     string                        // cache-buster appended to URLs that aren't in fingerprints
 	fingerprints map[string]string             // logical static path → 8-hex-char content hash
 	funcMap      template.FuncMap
@@ -318,7 +319,7 @@ func New(opts Options) (*Site, error) {
 	if opts.DefaultLang == "" {
 		opts.DefaultLang = opts.SupportedLangs[0]
 	}
-	if !contains(opts.SupportedLangs, opts.DefaultLang) {
+	if !slices.Contains(opts.SupportedLangs, opts.DefaultLang) {
 		return nil, fmt.Errorf("render: DefaultLang %q not in SupportedLangs", opts.DefaultLang)
 	}
 
@@ -352,9 +353,11 @@ func New(opts Options) (*Site, error) {
 		s.funcMap[name] = fn
 	}
 
-	if err := s.loadLocales(); err != nil {
+	locales, err := LoadLocales(s.fs, s.supportedLangs, s.defaultLang)
+	if err != nil {
 		return nil, fmt.Errorf("render: load locales: %w", err)
 	}
+	s.locales = locales
 	if err := s.loadPages(); err != nil {
 		return nil, fmt.Errorf("render: load pages: %w", err)
 	}
@@ -576,13 +579,4 @@ func cacheImmutable(next http.Handler) http.Handler {
 		w.Header().Set(constants.HeaderCacheControl, header)
 		next.ServeHTTP(w, r)
 	})
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

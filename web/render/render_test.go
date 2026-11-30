@@ -731,15 +731,15 @@ func TestI18n_TranslateFallbackChain(t *testing.T) {
 		DefaultLang:    "es",
 	})
 
-	if got := s.translate("en", "hello"); got != "hi" {
+	if got := s.locales.T("en", "hello"); got != "hi" {
 		t.Errorf("en/hello = %q, want hi", got)
 	}
 	// Only present in es (default) — en falls back to it.
-	if got := s.translate("en", "site.title"); got != "Sitio" {
+	if got := s.locales.T("en", "site.title"); got != "Sitio" {
 		t.Errorf("en/site.title = %q, want Sitio", got)
 	}
 	// Missing in both — raw key is the visible-bug fallback.
-	if got := s.translate("en", "no.such.key"); got != "no.such.key" {
+	if got := s.locales.T("en", "no.such.key"); got != "no.such.key" {
 		t.Errorf("missing key = %q, want raw key", got)
 	}
 }

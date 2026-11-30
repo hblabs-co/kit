@@ -39,7 +39,7 @@ func (s *Site) buildFuncMap() template.FuncMap {
 		// T translates `key` for `lang`, falling back to defaultLang
 		// then to the raw key. Use as: {{ T .Lang "hero.title" }}.
 		"T": func(lang, key string) string {
-			return s.translate(lang, key)
+			return s.locales.T(lang, key)
 		},
 
 		// asset returns the URL to a file in static/ with a content

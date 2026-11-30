@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/hblabs-co/kit/web/render/og"
@@ -107,7 +108,7 @@ func (s *Site) ogResolver(r *http.Request) (og.Card, bool) {
 		return og.Card{}, false
 	}
 	lang, pageURLKey := parts[0], parts[1]
-	if !contains(s.supportedLangs, lang) {
+	if !slices.Contains(s.supportedLangs, lang) {
 		return og.Card{}, false
 	}
 	pageKey := pageURLKey
@@ -156,10 +157,7 @@ func (s *Site) cardFor(pageKey, lang string) og.Card {
 // rendered card never carries an empty title.
 func (s *Site) localeOr(lang string, keys ...string) string {
 	for _, k := range keys {
-		if v := s.locales[lang][k]; v != "" {
-			return v
-		}
-		if v := s.locales[s.defaultLang][k]; v != "" {
+		if v, ok := s.locales.Lookup(lang, k); ok {
 			return v
 		}
 	}
