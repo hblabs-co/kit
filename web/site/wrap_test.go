@@ -144,3 +144,31 @@ func TestNew_Compress(t *testing.T) {
 		t.Errorf("static css: %d %v", rec.Code, rec.Header())
 	}
 }
+
+// TestNew_FrameAncestors checks the framing opt-in reaches the
+// security headers, and that the default still forbids framing.
+func TestNew_FrameAncestors(t *testing.T) {
+	t.Setenv(constants.EnvHBEnv, "production")
+	for _, c := range []struct {
+		name     string
+		ancestor []string
+		xfo, fa  string
+	}{
+		{"default denies", nil, "DENY", "frame-ancestors 'none'"},
+		{"self", []string{"'self'"}, "SAMEORIGIN", "frame-ancestors 'self'"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _, _, err := New(Options{SiteFS: siteFixture(), FuncMap: greetFuncs(), FrameAncestors: c.ancestor})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := get(t, h, "/es/")
+			if got := rec.Header().Get(constants.HeaderXFrameOptions); got != c.xfo {
+				t.Errorf("X-Frame-Options = %q, want %q", got, c.xfo)
+			}
+			if csp := rec.Header().Get(constants.HeaderContentSecurityPolicy); !strings.Contains(csp, c.fa) {
+				t.Errorf("CSP = %q, want %q", csp, c.fa)
+			}
+		})
+	}
+}

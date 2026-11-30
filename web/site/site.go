@@ -159,6 +159,15 @@ type Options struct {
 	// AdditionalImgSrc.
 	AdditionalFrameSrc []string
 
+	// FrameAncestors lets the service's pages be framed. Nil keeps
+	// the default: CSP frame-ancestors 'none' and X-Frame-Options
+	// DENY. ["'self'"] allows same-origin framing (frame-ancestors
+	// 'self', X-Frame-Options SAMEORIGIN), e.g. an editor that shows
+	// the site in a preview <iframe> served from the same host.
+	// Listing other origins drops X-Frame-Options. Threaded straight
+	// through to secheaders.Options.FrameAncestors.
+	FrameAncestors []string
+
 	// DataSchema is an optional pointer to a service-defined Go
 	// struct whose yaml tags lock the shape of config.yaml's
 	// `data:` section. Threaded straight through to
@@ -573,7 +582,11 @@ func wrapCanonical(h http.Handler, cfg *config.Config, opts Options) http.Handle
 		b = b.Use(compress.Middleware(*opts.Compress))
 	}
 	return b.
-		Secure(secheaders.Options{AdditionalImgSrc: opts.AdditionalImgSrc, AdditionalFrameSrc: opts.AdditionalFrameSrc}).
+		Secure(secheaders.Options{
+			AdditionalImgSrc:   opts.AdditionalImgSrc,
+			AdditionalFrameSrc: opts.AdditionalFrameSrc,
+			FrameAncestors:     opts.FrameAncestors,
+		}).
 		RequestID().
 		WithoutLogging(cfg.QuietPaths...).
 		WithRecover().
