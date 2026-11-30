@@ -70,6 +70,15 @@ const (
 	// keep it for readability.
 	EnvCookieDomain = "HB_COOKIE_DOMAIN"
 
+	// EnvDeviceCookie switches the device-id cookie ("hbl_did") that
+	// httpx.RequestID sets for browsers without one. Default on. Set
+	// to "false" on sites that must not set non-essential cookies
+	// (e.g. EU marketing sites whose privacy policy promises only
+	// technically necessary cookies): the middleware then still
+	// honours an X-Device-Id header or an existing cookie, but never
+	// creates one, and the device id is empty for cookie-less browsers.
+	EnvDeviceCookie = "HB_DEVICE_COOKIE"
+
 	// EnvCDNBase is the public CDN URL the platform prepends to
 	// relative asset paths via siteurl.BuildCDNURL. Typical values:
 	//   - dev:  "http://localhost:9000/<bucket>/assets"

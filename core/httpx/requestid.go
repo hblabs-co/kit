@@ -80,6 +80,7 @@ func RequestID(base *log.Logger) func(http.Handler) http.Handler {
 	// Empty → host-only cookie (dev/localhost, custom-domain
 	// deploys); ".hblabs.co" in prod → shared across subdomains.
 	cookieDomain := envcfg.String(constants.EnvCookieDomain, "")
+	setCookie := envcfg.Bool(constants.EnvDeviceCookie, true)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rid := r.Header.Get(HeaderRequestID)
@@ -87,7 +88,7 @@ func RequestID(base *log.Logger) func(http.Handler) http.Handler {
 				rid = ids.New()
 				r.Header.Set(HeaderRequestID, rid)
 			}
-			did := resolveDeviceID(w, r, cookieDomain)
+			did := resolveDeviceID(w, r, cookieDomain, setCookie)
 
 			// Echo both back so the caller can grep its own logs by
 			// request-id and so native apps see what we settled on.
@@ -130,12 +131,19 @@ func RequestID(base *log.Logger) func(http.Handler) http.Handler {
 // and on customer-owned domains (where a ".hblabs.co" cookie would
 // be a rejected cross-site write anyway). ".hblabs.co" in prod
 // makes the one device-id span every *.hblabs.co subdomain.
-func resolveDeviceID(w http.ResponseWriter, r *http.Request, cookieDomain string) string {
+//
+// setCookie false (HB_DEVICE_COOKIE=false) skips the generate-and-set
+// step: the id stays empty for browsers that bring neither header nor
+// cookie.
+func resolveDeviceID(w http.ResponseWriter, r *http.Request, cookieDomain string, setCookie bool) string {
 	if v := r.Header.Get(HeaderDeviceID); v != "" {
 		return v
 	}
 	if c, _ := r.Cookie(CookieDeviceID); c != nil && c.Value != "" {
 		return c.Value
+	}
+	if !setCookie {
+		return ""
 	}
 	did := ids.NewSize(deviceIDLength)
 	http.SetCookie(w, &http.Cookie{

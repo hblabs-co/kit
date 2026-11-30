@@ -264,3 +264,30 @@ func TestRequestID_CookieDomainFromEnv(t *testing.T) {
 		t.Errorf("Set-Cookie = %q, want it to carry Domain=hblabs.co", raw)
 	}
 }
+
+func TestRequestID_DeviceCookieOff(t *testing.T) {
+	t.Setenv(constants.EnvDeviceCookie, "false")
+
+	var gotDID string
+	h := RequestID(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotDID = DeviceIDFromContext(r.Context())
+	}))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if sc := rec.Result().Header["Set-Cookie"]; len(sc) != 0 {
+		t.Fatalf("Set-Cookie = %q, want none with %s=false", sc, constants.EnvDeviceCookie)
+	}
+	if gotDID != "" || rec.Header().Get(HeaderDeviceID) != "" {
+		t.Errorf("device id = %q / header %q, want empty", gotDID, rec.Header().Get(HeaderDeviceID))
+	}
+
+	// An existing cookie or header is still honoured.
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: CookieDeviceID, Value: "abc"})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if gotDID != "abc" {
+		t.Errorf("device id = %q, want the existing cookie value", gotDID)
+	}
+}
