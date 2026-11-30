@@ -73,6 +73,8 @@ const (
 	HeaderUserAgent       = "User-Agent"
 	HeaderAccept          = "Accept"
 	HeaderAcceptLanguage  = "Accept-Language"
+	HeaderAcceptEncoding  = "Accept-Encoding"
+	HeaderRange           = "Range"
 	HeaderXAppVersion     = "X-App-Version"
 	HeaderSecCHUA         = "Sec-CH-UA"
 	HeaderSecCHUAPlatform = "Sec-CH-UA-Platform"
@@ -86,6 +88,18 @@ const (
 	HeaderVary          = "Vary"
 	HeaderConnection    = "Connection"
 	HeaderRetryAfter    = "Retry-After"
+
+	// HeaderAllow lists the methods a 405 response accepts.
+	HeaderAllow = "Allow"
+
+	// HeaderContentEncoding names the body's compression (br, gzip).
+	// Set by web/compress; a handler that sets it itself opts out.
+	HeaderContentEncoding = "Content-Encoding"
+
+	// HeaderAcceptRanges advertises byte-range support. Dropped by
+	// web/compress when it compresses, since ranges would refer to
+	// the uncompressed bytes.
+	HeaderAcceptRanges = "Accept-Ranges"
 )
 
 // Security response headers managed by core/secheaders.
