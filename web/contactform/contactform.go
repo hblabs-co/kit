@@ -131,6 +131,10 @@ type Handler struct {
 
 	SuccessPage string // defaults to DefaultSuccessPage
 	FailurePage string // defaults to DefaultFailurePage
+	// PageURL builds the path of a result page for a language. Nil
+	// redirects to /<lang>/<page>; a site with localized slugs passes
+	// its link builder so the browser needs one hop.
+	PageURL func(lang, page string) string
 
 	// Subject builds the mail subject. Nil uses SubjectPrefix plus
 	// the first line of the first field.
@@ -285,7 +289,11 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, lang, reason stri
 }
 
 func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, lang, page string) {
-	http.Redirect(w, r, "/"+lang+"/"+page, http.StatusSeeOther)
+	to := "/" + lang + "/" + page
+	if h.PageURL != nil {
+		to = h.PageURL(lang, page)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // or returns v, or def when v is the zero value.

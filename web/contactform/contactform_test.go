@@ -93,6 +93,8 @@ func TestHandler_CustomPagesSubjectNoLimiter(t *testing.T) {
 		t.Fatalf("subject = %q", s.subject)
 	}
 	wantRedirect(t, post(t, h, validForm(), false), "/de/nope")
+	h.PageURL = func(lang, page string) string { return "/" + lang + "/local-" + page }
+	wantRedirect(t, post(t, h, validForm(), true), "/de/local-ok")
 }
 
 func TestHandler_Failures(t *testing.T) {
