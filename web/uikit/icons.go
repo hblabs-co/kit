@@ -3,7 +3,6 @@ package uikit
 import (
 	"fmt"
 	"html/template"
-	"strings"
 )
 
 // IconSet is the platform's catalog of inline SVG icons, shared by
@@ -123,11 +122,8 @@ const DefaultStroke = 2.0
 // templates fail loud enough during dev that a typo is caught before
 // deploy, so we avoid logging.
 //
-// Example template usage (after wiring uikit.FuncMap):
-//
-//	{{ icon "external-link" 16 }}
-//
-// Renders a 16×16 SVG inheriting color from its parent's `color:`.
+// Templates get the same icons through the framework's {{ icon }}
+// helper (site.Options.IconCatalog: AllIcons()).
 func Icon(name string, size int) template.HTML {
 	return IconStroke(name, size, DefaultStroke)
 }
@@ -140,33 +136,45 @@ func IconStroke(name string, size int, stroke float64) template.HTML {
 	if !ok {
 		return ""
 	}
-	var sb strings.Builder
-	fmt.Fprintf(&sb,
-		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>`,
-		size, size, stroke, body,
-	)
-	return template.HTML(sb.String())
+	return StrokeSVG(body, size, stroke)
 }
 
-// FuncMap exposes Icon and IconStroke as template helpers. Services
-// merge it into their site.Options.FuncMap so every template across
-// every service spells icons the same way:
+// StrokeSVG wraps inner icon markup in the standard 24×24 stroke-only
+// <svg> (fill none, stroke currentColor, round caps and joins). It is
+// the one wrapper behind uikit.Icon and the framework's {{ icon }} /
+// {{ iconStroke }} helpers.
+func StrokeSVG(inner string, size int, stroke float64) template.HTML {
+	return template.HTML(fmt.Sprintf( //nolint:gosec // catalog markup, not user input
+		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>`,
+		size, size, stroke, inner))
+}
+
+// FilledSVG is the filled-shape sibling of StrokeSVG: same 24×24
+// viewBox, fill="currentColor" and no stroke — the shape brand glyphs
+// (ShareGlyphs) and silhouettes need. It backs the framework's
+// {{ iconFilled }} helper.
+func FilledSVG(inner string, size int) template.HTML {
+	return template.HTML(fmt.Sprintf( //nolint:gosec // catalog markup, not user input
+		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">%s</svg>`,
+		size, size, inner))
+}
+
+// FuncMap exposes the uikit component helpers to templates. Services
+// merge it into their site.Options.FuncMap:
 //
-//	{{ icon "external-link" 16 }}
-//	{{ iconStroke "warning" 20 1.5 }}
+//	{{ themeBoot }}                (no-FOUC dark-mode bootstrap)
 //	{{ motionIcon "disc-3" 32 }}   (needs css/icon-motion.css)
+//	{{ techIcon "go" 20 }} / {{ techBrand "go" 20 }}
 //
-// Centralising the helper names here means a future addition (e.g.
-// `iconColor name size hex`) lands once and propagates on next
-// deploy, without per-service wiring drift.
+// Plain icons are not in it: the framework renders {{ icon }},
+// {{ iconStroke }} and {{ iconFilled }} from site.Options.IconCatalog
+// (pass AllIcons()), which also knows the service's config data.icons,
+// so a second icon helper here would only be shadowed.
 func FuncMap() template.FuncMap {
 	return template.FuncMap{
-		"icon":       Icon,
-		"iconStroke": IconStroke,
 		"motionIcon": MotionIcon,
 		"techIcon":   TechIcon,
 		"techBrand":  TechBrand,
 		"themeBoot":  ThemeBoot,
-		"shareIcon":  ShareIcon,
 	}
 }

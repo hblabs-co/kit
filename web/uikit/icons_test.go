@@ -50,25 +50,17 @@ func TestIconStroke_OverridesDefault(t *testing.T) {
 	}
 }
 
-// TestFuncMap_ExposesBothHelpers — the template wiring exposes both
-// Icon and IconStroke under their canonical helper names, and the
-// returned funcs preserve behavior. Failing here means a service
-// template can't call {{ icon ... }} at all.
-func TestFuncMap_ExposesBothHelpers(t *testing.T) {
+// TestFuncMap_NoIconHelpers — plain icons come from the framework's
+// catalog-backed helpers; a uikit copy would only be shadowed.
+func TestFuncMap_NoIconHelpers(t *testing.T) {
 	fm := FuncMap()
-	icon, ok := fm["icon"].(func(string, int) template.HTML)
-	if !ok {
-		t.Fatal("FuncMap missing 'icon' helper (or wrong signature)")
+	for _, name := range []string{"icon", "iconStroke", "iconFilled"} {
+		if _, ok := fm[name]; ok {
+			t.Errorf("FuncMap registers %q, which the framework owns", name)
+		}
 	}
-	if out := icon("smartphone", 24); !strings.Contains(string(out), `width="24"`) {
-		t.Errorf("icon(smartphone, 24) wrong: %s", out)
-	}
-	iconStroke, ok := fm["iconStroke"].(func(string, int, float64) template.HTML)
-	if !ok {
-		t.Fatal("FuncMap missing 'iconStroke' helper (or wrong signature)")
-	}
-	if out := iconStroke("code", 18, 1.25); !strings.Contains(string(out), `stroke-width="1.25"`) {
-		t.Errorf("iconStroke wrong: %s", out)
+	if out := IconStroke("code", 18, 1.25); !strings.Contains(string(out), `stroke-width="1.25"`) {
+		t.Errorf("IconStroke wrong: %s", out)
 	}
 }
 

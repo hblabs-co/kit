@@ -2,7 +2,6 @@ package uikit
 
 import (
 	"encoding/xml"
-	"html/template"
 	"net/url"
 	"regexp"
 	"strings"
@@ -101,22 +100,20 @@ func TestShare_Markup(t *testing.T) {
 	}
 }
 
-func TestShareIcon(t *testing.T) {
-	for name := range ShareGlyphs {
-		svg := string(ShareIcon(name, 20))
+func TestShareGlyphsInCatalog(t *testing.T) {
+	all := AllIcons()
+	for name, body := range ShareGlyphs {
+		if all[name] != body {
+			t.Errorf("AllIcons()[%q] is not the share glyph", name)
+		}
+		svg := string(FilledSVG(body, 20))
 		if !strings.Contains(svg, `width="20"`) || !strings.Contains(svg, `fill="currentColor"`) {
-			t.Errorf("ShareIcon(%s) = %s", name, svg)
+			t.Errorf("FilledSVG(%s) = %s", name, svg)
 		}
 		if err := xml.Unmarshal([]byte(svg), new(struct {
 			XMLName xml.Name `xml:"svg"`
 		})); err != nil {
-			t.Errorf("ShareIcon(%s) invalid XML: %v", name, err)
+			t.Errorf("FilledSVG(%s) invalid XML: %v", name, err)
 		}
-	}
-	if ShareIcon("nope", 20) != "" {
-		t.Error("unknown share icon renders")
-	}
-	if _, ok := FuncMap()["shareIcon"].(func(string, int) template.HTML); !ok {
-		t.Error("FuncMap missing shareIcon")
 	}
 }

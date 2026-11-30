@@ -17,8 +17,7 @@ package uikit
 // that already rendered keeps rendering the exact same markup; Lucide
 // only fills names that used to render nothing.
 //
-//   - uikit.Icon / IconStroke (and the uikit.FuncMap `icon` helper)
-//     resolve Lucide names with no wiring.
+//   - uikit.Icon / IconStroke resolve Lucide names with no wiring.
 //   - Sites built on web/site resolve icons through
 //     site.Options.IconCatalog instead; pass WithLucide(IconSet) (or
 //     AllIcons()) there in place of IconSet to opt in:
@@ -47,21 +46,25 @@ func iconBody(name string) (string, bool) {
 }
 
 // WithLucide returns a new catalog holding every Lucide icon (aliases
-// included) overlaid with base, so base wins on a name both define.
-// base is not modified. Use it to hand a web/site service a catalog
-// that knows Lucide while keeping its existing names unchanged:
+// included) and the ShareGlyphs brand marks, overlaid with base, so
+// base wins on a name they share. base is not modified. Use it to hand
+// a web/site service a catalog that knows Lucide while keeping its
+// existing names unchanged:
 //
 //	site.Options{IconCatalog: uikit.WithLucide(uikit.IconSet)}
 //
 // The result is a fresh map per call (about 2,400 entries sharing the
 // package's strings); build it once at boot.
 func WithLucide(base map[string]string) map[string]string {
-	out := make(map[string]string, len(LucideSet)+len(LucideAliases)+len(base))
+	out := make(map[string]string, len(LucideSet)+len(LucideAliases)+len(ShareGlyphs)+len(base))
 	for name, body := range LucideSet {
 		out[name] = body
 	}
 	for alias, canonical := range LucideAliases {
 		out[alias] = LucideSet[canonical]
+	}
+	for name, body := range ShareGlyphs {
+		out[name] = body
 	}
 	for name, body := range base {
 		out[name] = body

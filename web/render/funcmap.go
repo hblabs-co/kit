@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hblabs-co/kit/web/langpick"
+	"github.com/hblabs-co/kit/web/uikit"
 )
 
 // iconDefaultStroke is the Feather-default stroke width applied by
@@ -179,19 +180,6 @@ func (s *Site) iconBody(name string) (string, bool) {
 	return "", false
 }
 
-// renderIcon wraps `inner` in the standard 24×24 stroke-only SVG
-// wrapper used across HB Labs services. Same shape as
-// web/uikit.IconStroke; duplicated here so render's helpers
-// stay self-contained when uikit isn't part of the build.
-func renderIcon(inner string, size int, stroke float64) template.HTML {
-	var sb strings.Builder
-	fmt.Fprintf(&sb,
-		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>`,
-		size, size, stroke, inner,
-	)
-	return template.HTML(sb.String())
-}
-
 // iconHelper / iconStrokeHelper back the `icon` and `iconStroke`
 // FuncMap entries when IconCatalog is configured. Missing names
 // render an empty string rather than erroring — templates fail
@@ -207,7 +195,7 @@ func (s *Site) iconStrokeHelper(name string, size int, stroke float64) template.
 	if !ok {
 		return ""
 	}
-	return renderIcon(body, size, stroke)
+	return uikit.StrokeSVG(body, size, stroke)
 }
 
 // iconFilledHelper backs the `iconFilled` FuncMap entry. Same
@@ -222,18 +210,5 @@ func (s *Site) iconFilledHelper(name string, size int) template.HTML {
 	if !ok {
 		return ""
 	}
-	return renderIconFilled(body, size)
-}
-
-// renderIconFilled is the filled-shape sibling of renderIcon.
-// Same 24×24 viewBox, but fill="currentColor" and no stroke so
-// brand glyphs and silhouettes inherit the surrounding text
-// colour without baking a value into the SVG.
-func renderIconFilled(inner string, size int) template.HTML {
-	var sb strings.Builder
-	fmt.Fprintf(&sb,
-		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">%s</svg>`,
-		size, size, inner,
-	)
-	return template.HTML(sb.String())
+	return uikit.FilledSVG(body, size)
 }
