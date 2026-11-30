@@ -165,5 +165,6 @@ func FuncMap() template.FuncMap {
 		"techIcon":   TechIcon,
 		"techBrand":  TechBrand,
 		"themeBoot":  ThemeBoot,
+		"shareIcon":  ShareIcon,
 	}
 }

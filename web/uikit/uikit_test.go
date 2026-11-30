@@ -151,6 +151,11 @@ func TestFS_ExposesPublicScripts(t *testing.T) {
 			"data-hb-carousel-toggle", "data-hb-carousel-ready", "aria-roledescription", "aria-current",
 			"prefers-reduced-motion", "visibilitychange", "window.hbCarousel",
 		},
+		"js/public/share.js": {
+			"[data-hb-share]", "data-hb-share-copy", "data-hb-share-native", "data-hb-share-status",
+			"data-hb-share-label", "data-copy-label", "data-copied-label", "data-hb-share-ready",
+			"is-copied", "navigator.clipboard", "execCommand", "navigator.share", "window.hbShare",
+		},
 		"js/public/icon-picker.js": {
 			"input[data-hb-icon-picker]", "data-index", "data-sprite", "icons/lucide-index.json",
 			"icons/lucide-sprite.svg", "showPopover", `"listbox"`, `"combobox"`, "aria-activedescendant",
@@ -195,6 +200,10 @@ func TestStandaloneComponentCSS(t *testing.T) {
 			"[data-hb-carousel-ready]", ".is-dragging", `[aria-current="true"]`,
 			"--hb-carousel-per-view", "--hb-carousel-gap", "--hb-carousel-dot,", "--hb-carousel-dot-active",
 			"prefers-reduced-motion",
+		},
+		"css/share.css": {
+			".hb-share__btn", ".hb-share__check", ".is-copied", "stroke-dashoffset", "[data-hb-share-ready]",
+			".hb-share--compact", "--hb-share-fg", "--hb-share-copied", "prefers-reduced-motion",
 		},
 		"css/icon-picker.css": {
 			".hb-icon-picker__trigger", ".hb-icon-picker__popover", ".hb-icon-picker__grid",

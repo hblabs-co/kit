@@ -29,7 +29,7 @@
 //
 // # Standalone components
 //
-// Two components ship as their own CSS + JS pair so a site can pull
+// Three components ship as their own CSS + JS pair so a site can pull
 // just them, with or without tokens.css: every value reads a
 // component custom property, then the --hb-* token, then a plain
 // fallback. The markup contract and theming properties are in the
@@ -40,6 +40,10 @@
 //     with dots, optional prev/next, mouse drag, arrow keys and an
 //     infinite autoplay (`data-autoplay="5000"`) that rewinds to the
 //     start. Without JS it stays a scrollable list.
+//   - Share: css/share.css + js/public/share.js, markup from Share
+//     (share.go). WhatsApp / Telegram / email links that work without
+//     JS, a copy-link button with an animated check, and a native
+//     share button where navigator.share exists.
 //   - Icon picker: css/icon-picker.css + js/public/icon-picker.js.
 //     Turns `<input data-hb-icon-picker>` into a searchable Lucide
 //     grid in a popover; it lazily loads icons/lucide-index.json and

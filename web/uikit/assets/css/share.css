@@ -1,0 +1,163 @@
+/* ============================================================
+   HB Labs — Share (pairs with js/public/share.js; Go: uikit.Share)
+   Standalone: include it with or without tokens.css. Every value
+   reads a --hb-share-* property first, then the design token,
+   then a plain fallback, so a site themes it by setting the
+   --hb-share-* properties on .hb-share (or any ancestor):
+
+     .event-share {
+       --hb-share-fg: #1a1265;
+       --hb-share-border: #8c84b8;
+       --hb-share-bg-hover: #f6e5e0;
+       --hb-share-copied: #c2006f;
+     }
+
+   Without JS only the links show (WhatsApp, Telegram, email). The
+   copy button appears once the script has enhanced the root
+   ([data-hb-share-ready]); the native share button only where
+   navigator.share exists (it ships with the hidden attribute).
+   ============================================================ */
+
+.hb-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hb-share-gap, 8px);
+}
+
+.hb-share__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hb-share-inner-gap, 8px);
+  min-height: var(--hb-share-height, 44px);
+  min-width: var(--hb-share-height, 44px);
+  margin: 0;
+  padding: 0 var(--hb-share-padding-inline, 16px);
+  border: var(--hb-share-border-width, 1px) solid var(--hb-share-border, var(--hb-line-strong, color-mix(in srgb, currentColor 35%, transparent)));
+  border-radius: var(--hb-share-radius, var(--hb-r-full, 999px));
+  background: var(--hb-share-bg, transparent);
+  color: var(--hb-share-fg, var(--hb-ink-8, currentColor));
+  font: inherit;
+  font-family: var(--hb-share-font, inherit);
+  font-size: var(--hb-share-font-size, 0.875rem);
+  font-weight: var(--hb-share-font-weight, 600);
+  letter-spacing: var(--hb-share-letter-spacing, normal);
+  text-transform: var(--hb-share-text-transform, none);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--hb-share-duration, 200ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--hb-share-duration, 200ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    color var(--hb-share-duration, 200ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    translate var(--hb-share-duration, 200ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    box-shadow var(--hb-share-duration, 200ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.hb-share__btn[hidden],
+.hb-share:not([data-hb-share-ready]) [data-hb-share-copy] {
+  display: none;
+}
+.hb-share__btn:focus-visible {
+  outline: 2px solid var(--hb-share-focus, var(--hb-accent, currentColor));
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hb-share__btn:hover {
+    background: var(--hb-share-bg-hover, var(--hb-ink-1, color-mix(in srgb, currentColor 8%, transparent)));
+    border-color: var(--hb-share-border-hover, var(--hb-ink-8, currentColor));
+    color: var(--hb-share-fg-hover, var(--hb-ink-8, currentColor));
+    translate: 0 var(--hb-share-lift, 0px);
+    box-shadow: var(--hb-share-shadow-hover, none);
+  }
+}
+.hb-share__btn:active {
+  scale: var(--hb-share-press, 0.97);
+}
+
+/* Icons: the link icon and the check share one grid cell. */
+.hb-share__icon {
+  display: inline-grid;
+  flex: none;
+  width: var(--hb-share-icon-size, 18px);
+  height: var(--hb-share-icon-size, 18px);
+}
+.hb-share__icon > svg {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hb-share__btn--whatsapp .hb-share__icon {
+  color: var(--hb-share-whatsapp, currentColor);
+}
+.hb-share__btn--telegram .hb-share__icon {
+  color: var(--hb-share-telegram, currentColor);
+}
+.hb-share__glyph {
+  transition:
+    opacity var(--hb-share-duration, 200ms) var(--hb-share-ease, ease),
+    scale var(--hb-share-duration, 200ms) var(--hb-share-ease, ease);
+}
+.hb-share__check {
+  opacity: 0;
+  overflow: visible;
+}
+.hb-share__check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+/* Copied: the link icon shrinks away, the check draws itself in. */
+.hb-share__btn--copy.is-copied {
+  color: var(--hb-share-copied, var(--hb-success, currentColor));
+  border-color: var(--hb-share-copied-border, var(--hb-success, currentColor));
+}
+.is-copied .hb-share__glyph {
+  opacity: 0;
+  scale: 0.4;
+}
+.is-copied .hb-share__check {
+  opacity: 1;
+}
+.is-copied .hb-share__check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--hb-share-check-duration, 420ms) var(--hb-share-ease, cubic-bezier(0.2, 0.8, 0.2, 1)) 80ms;
+}
+
+/* Compact: icon-only round buttons; the labels stay for screen
+   readers (and as the title tooltip from uikit.Share). */
+.hb-share--compact .hb-share__btn {
+  padding: 0;
+  width: var(--hb-share-height, 44px);
+}
+.hb-share--compact .hb-share__label,
+.hb-share__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-share__btn,
+  .hb-share__glyph {
+    transition: none;
+  }
+  .hb-share__btn:hover,
+  .hb-share__btn:active {
+    translate: none;
+    scale: none;
+  }
+  /* No drawing: the check simply appears. */
+  .is-copied .hb-share__check path {
+    transition: none;
+  }
+}
