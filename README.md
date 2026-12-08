@@ -16,7 +16,7 @@ versioned on its own. Apps import tagged versions instead of copying the code.
 
 | Module (import path prefix) | What it is | External dependencies |
 |---|---|---|
-| `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `localtime` (de/en/es month and weekday names, localized date/time strings), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
+| `github.com/hblabs-co/kit/core` | The foundation every service uses: `log` (slog wrapper), `system` (boot, lifecycle, HTTP server, build info), `localtime` (de/en/es month and weekday names, localized date/time strings), `envcfg` (typed env readers), `httpx` (access log, request id, client IP, SSE, JSON responses, service token), `secheaders` (incl. opt-in `FrameAncestors` for same-origin framing), `clientmeta`, `ids` (public ids, ULID, slugs), `jwt`, `periodic` (tickers, batcher), `ratelimit` (per-key token bucket with bans and a pluggable ban store), `fswatch`, `banner`, `datasources` (key/value interface + memory backend), `bus` (publish/subscribe contract for live events between replicas; `membus` driver, `bustest` conformance suite), `docstore` (document-store contract with queries, optimistic `Update`, TTLs and a fixed-width `Time`; `memstore` and `filestore` drivers, `storetest` conformance suite, `migrate` to copy between drivers), `secret` (envelope encryption with a master key, token hashing, random tokens), `constants` (generic env keys, header/cookie names, probe paths) | godotenv, go-nanoid, ulid, fsnotify, golang-jwt, x/time |
 | `github.com/hblabs-co/kit/web` | The landing framework: `site` (composition root + landing helpers), `render` (file-based pages, i18n, SEO files, OG images, asset fingerprinting, dev hot reload), `uikit` (shared design system assets, icons incl. vendored Lucide, carousel, share row, icon picker, icon motion, HB Labs credits), `siteurl`, `siteassets`, `siteinfo`, `langpick` (Accept-Language negotiation incl. Chinese scripts, endonyms), `compress` (brotli/gzip response middleware), `media` (responsive-image manifest incl. `Merge`, `<picture>` rendering with an optional `data-tone` from `EdgeTone`, immutable media handler; `media/encode`: decode with limits + EXIF orientation, width ladder, LQIP, share card behind an `Encoder` — `Exec` runs cwebp/avifenc, `media/encode/webpgo` is a cgo-free WebP encoder for servers, build with `-tags nodynamic`), `ghrelease` (cached GitHub latest-release resolver + download redirect), `csrf` (double-submit cookie), `adminauth` (signed admin session cookie, secret-link and enumeration-safe magic-link login, `Require` middleware), `contactform` (mail-forwarding contact form with CSRF, honeypot, rate limit), and the request rules engine under `rules/{engine,rules,dev}` | expr, otel, x/image, yaml, brotli, gen2brain/webp (only `media/encode/webpgo`) |
 | `github.com/hblabs-co/kit/natsx` | NATS / JetStream bus: connect, ensure streams, durable subscribe with backoff, publish with message id, core-NATS fan-out (`PublishCore`, `SubscribeCore`) | nats.go |
 | `github.com/hblabs-co/kit/mongo` | MongoDB wrapper (`Open`, `Module`, key/value datasource), duplicate-key helpers, declarative index manifests (`IndexSpec`, `Reconcile`, `FindSpec`, `ValidateManifest`) | mongo-driver v2 |
@@ -35,7 +35,7 @@ tied to a data model. Those stay in the app.
 ## Using a module
 
 ```sh
-go get github.com/hblabs-co/kit/core@v0.7.0
+go get github.com/hblabs-co/kit/core@v0.8.0
 go get github.com/hblabs-co/kit/web@v0.7.0
 go mod tidy
 ```
@@ -428,7 +428,7 @@ Current versions:
 
 | Module | Version |
 |---|---|
-| `core` | `v0.7.0` |
+| `core` | `v0.8.0` |
 | `web` | `v0.7.0` |
 | `natsx` | `v0.3.0` |
 | `mongo` | `v0.2.0` |
