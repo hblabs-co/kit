@@ -7,5 +7,6 @@ use (
 	./natsx
 	./objectstore
 	./observability
+	./ptyx
 	./web
 )

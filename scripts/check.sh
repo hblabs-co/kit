@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # Dependency order: core first.
-modules="core mail mongo natsx objectstore observability web"
+modules="core mail mongo natsx objectstore observability ptyx web"
 if [ "$#" -gt 0 ]; then
 	modules="$*"
 fi
