@@ -40,9 +40,13 @@ func searchServer(t *testing.T, answer string, seen *map[string]any) *Client {
 
 func TestSearchPullRequests(t *testing.T) {
 	var seen map[string]any
-	c := searchServer(t, `{"data":{"search":{"nodes":[
+	c := searchServer(t, `{"data":{"search":{"issueCount":41,"nodes":[
 	  {"number":7,"title":"Fix login","url":"https://git.example.test/acme/app/pull/7","state":"MERGED","isDraft":false,
-	   "mergeable":"UNKNOWN","reviewDecision":"APPROVED","headRefOid":"abc","baseRefName":"main",
+	   "mergeable":"UNKNOWN","reviewDecision":"APPROVED","headRefOid":"abc","headRefName":"fix/login","baseRefName":"main",
+	   "labels":{"nodes":[{"name":"air review","color":"a2eeef"},{"name":"","color":"ffffff"}]},
+	   "closingIssuesReferences":{"nodes":[{"number":12,"title":"Login fails","url":"https://git.example.test/acme/app/issues/12","state":"OPEN"}]},
+	   "assignees":{"nodes":[{"login":"ana","avatarUrl":"https://avatars.example.test/ana","name":"Ana A"}]},
+	   "reviewRequests":{"nodes":[{"requestedReviewer":{"login":"dora","avatarUrl":"https://avatars.example.test/dora"}},{"requestedReviewer":{"teamName":"Backend"}},{"requestedReviewer":null}]},
 	   "additions":10,"deletions":2,"changedFiles":3,"createdAt":"2026-01-30T08:00:00Z","updatedAt":"2026-01-31T09:00:00Z",
 	   "mergedAt":"2026-01-31T09:00:00Z","closedAt":"2026-01-31T09:00:00Z","comments":{"totalCount":4},
 	   "repository":{"name":"app","owner":{"login":"acme"}},
@@ -80,8 +84,22 @@ func TestSearchPullRequests(t *testing.T) {
 	if len(a.CommitAuthors) != 2 || a.CommitAuthors[0].Login != "ana" || a.CommitAuthors[1].Login != "" || a.CommitAuthors[1].Name != "Carl" {
 		t.Fatalf("commit authors %+v", a.CommitAuthors)
 	}
+	if a.HeadRef != "fix/login" || len(a.Labels) != 1 || a.Labels[0] != (Label{Name: "air review", Color: "a2eeef"}) ||
+		len(a.Issues) != 1 || a.Issues[0].Number != 12 || a.Issues[0].State != "open" || a.Issues[0].Title != "Login fails" ||
+		len(a.Assignees) != 1 || a.Assignees[0].Login != "ana" {
+		t.Fatalf("labels %+v issues %+v assignees %+v head %q", a.Labels, a.Issues, a.Assignees, a.HeadRef)
+	}
+	if len(a.RequestedReviewers) != 2 || a.RequestedReviewers[0].Login != "dora" || a.RequestedReviewers[1] != (Person{Name: "Backend"}) {
+		t.Fatalf("requested reviewers %+v", a.RequestedReviewers)
+	}
+	// The total is what the search matched, not what one page holds.
+	all, err := c.SearchPulls(context.Background(), "git.example.test", "tok", "repo:acme/app", 2)
+	if err != nil || all.Total != 41 || len(all.Items) != 2 {
+		t.Fatalf("%v total %d items %d", err, all.Total, len(all.Items))
+	}
 	b := got[1]
-	if !b.Draft || b.State != PullOpen || b.Mergeable != MergeableConflict || b.ReviewDecision != "" || b.Checks != "" || b.Author.Login != "" || !b.MergedAt.IsZero() {
+	if !b.Draft || b.State != PullOpen || b.Mergeable != MergeableConflict || b.ReviewDecision != "" || b.Checks != "" || b.Author.Login != "" || !b.MergedAt.IsZero() ||
+		b.Labels != nil || b.Issues != nil || b.RequestedReviewers != nil {
 		t.Fatalf("%+v", b)
 	}
 }

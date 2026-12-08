@@ -83,14 +83,45 @@ type PullSummary struct {
 	// CommitAuthors are the distinct authors of the first commits, the pull
 	// request's author included when they committed.
 	CommitAuthors []Person
+	HeadRef       string // the branch the pull request comes from
+	Labels        []Label
+	// Issues are the issues the pull request closes when it is merged.
+	Issues    []LinkedIssue
+	Assignees []Person
+	// RequestedReviewers have been asked and have not reviewed yet. A team
+	// has only a Name.
+	RequestedReviewers []Person
+}
+
+// Label is a label of a pull request. Color is six hex digits without "#".
+type Label struct {
+	Name  string
+	Color string
+}
+
+// LinkedIssue is an issue a pull request closes.
+type LinkedIssue struct {
+	Number int
+	Title  string
+	URL    string
+	State  string // open | closed
+}
+
+// PullSearch is the answer of SearchPulls.
+type PullSearch struct {
+	Items []PullSummary
+	// Total is how many pull requests match in all; Items holds at most the
+	// limit that was asked for.
+	Total int
 }
 
 const searchQuery = `query($q: String!, $n: Int!) {
   search(query: $q, type: ISSUE, first: $n) {
+    issueCount
     nodes {
       ... on PullRequest {
         number title url state isDraft mergeable reviewDecision
-        headRefOid baseRefName additions deletions changedFiles
+        headRefOid headRefName baseRefName additions deletions changedFiles
         createdAt updatedAt mergedAt closedAt
         comments { totalCount }
         repository { name owner { login } }
@@ -98,6 +129,10 @@ const searchQuery = `query($q: String!, $n: Int!) {
         latestReviews(first: 20) { nodes { state author { login avatarUrl ... on User { name email } } } }
         commits(first: 30) { nodes { commit { author { name email avatarUrl user { login } } } } }
         last: commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+        labels(first: 20) { nodes { name color } }
+        closingIssuesReferences(first: 10) { nodes { number title url state } }
+        assignees(first: 10) { nodes { login avatarUrl name email } }
+        reviewRequests(first: 10) { nodes { requestedReviewer { ... on User { login avatarUrl name email } ... on Team { teamName: name } } } }
       }
     }
   }
@@ -123,6 +158,7 @@ type gqlPull struct {
 	Mergeable      string     `json:"mergeable"`
 	ReviewDecision string     `json:"reviewDecision"`
 	HeadRefOid     string     `json:"headRefOid"`
+	HeadRefName    string     `json:"headRefName"`
 	BaseRefName    string     `json:"baseRefName"`
 	Additions      int        `json:"additions"`
 	Deletions      int        `json:"deletions"`
@@ -170,6 +206,31 @@ type gqlPull struct {
 			} `json:"commit"`
 		} `json:"nodes"`
 	} `json:"last"`
+	Labels struct {
+		Nodes []struct {
+			Name  string `json:"name"`
+			Color string `json:"color"`
+		} `json:"nodes"`
+	} `json:"labels"`
+	ClosingIssues struct {
+		Nodes []struct {
+			Number int    `json:"number"`
+			Title  string `json:"title"`
+			URL    string `json:"url"`
+			State  string `json:"state"`
+		} `json:"nodes"`
+	} `json:"closingIssuesReferences"`
+	Assignees struct {
+		Nodes []gqlActor `json:"nodes"`
+	} `json:"assignees"`
+	ReviewRequests struct {
+		Nodes []struct {
+			RequestedReviewer *struct {
+				gqlActor
+				TeamName string `json:"teamName"`
+			} `json:"requestedReviewer"`
+		} `json:"nodes"`
+	} `json:"reviewRequests"`
 }
 
 func (p gqlPull) summary() PullSummary {
@@ -177,7 +238,7 @@ func (p gqlPull) summary() PullSummary {
 		Owner: p.Repository.Owner.Login, Repo: p.Repository.Name, Number: p.Number, Title: p.Title,
 		URL: p.URL, State: strings.ToLower(p.State), Draft: p.IsDraft,
 		Mergeable: strings.ToLower(p.Mergeable), ReviewDecision: strings.ToLower(p.ReviewDecision),
-		HeadSHA: p.HeadRefOid, BaseRef: p.BaseRefName,
+		HeadSHA: p.HeadRefOid, HeadRef: p.HeadRefName, BaseRef: p.BaseRefName,
 		Additions: p.Additions, Deletions: p.Deletions, ChangedFiles: p.ChangedFiles,
 		Comments: p.Comments.TotalCount, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}
@@ -216,6 +277,30 @@ func (p gqlPull) summary() PullSummary {
 		seen[key] = true
 		s.CommitAuthors = append(s.CommitAuthors, who)
 	}
+	for _, l := range p.Labels.Nodes {
+		if l.Name != "" {
+			s.Labels = append(s.Labels, Label{Name: l.Name, Color: strings.TrimPrefix(l.Color, "#")})
+		}
+	}
+	for _, i := range p.ClosingIssues.Nodes {
+		if i.Number != 0 {
+			s.Issues = append(s.Issues, LinkedIssue{Number: i.Number, Title: i.Title, URL: i.URL, State: strings.ToLower(i.State)})
+		}
+	}
+	for _, a := range p.Assignees.Nodes {
+		if a.Login != "" {
+			s.Assignees = append(s.Assignees, a.person())
+		}
+	}
+	for _, r := range p.ReviewRequests.Nodes {
+		switch who := r.RequestedReviewer; {
+		case who == nil: // a reviewer the token may not see
+		case who.Login != "":
+			s.RequestedReviewers = append(s.RequestedReviewers, who.person())
+		case who.TeamName != "":
+			s.RequestedReviewers = append(s.RequestedReviewers, Person{Name: who.TeamName})
+		}
+	}
 	if len(p.Last.Nodes) > 0 && p.Last.Nodes[0].Commit.StatusCheckRollup != nil {
 		switch p.Last.Nodes[0].Commit.StatusCheckRollup.State {
 		case "SUCCESS":
@@ -238,15 +323,15 @@ func graphqlURL(base string) string {
 	return base + "/graphql"
 }
 
-// SearchPullRequests runs a pull request search ("repo:acme/app
+// SearchPulls runs a pull request search ("repo:acme/app
 // sort:updated-desc", "org:acme updated:>=2026-01-31"; "is:pr" is added) and
 // returns at most limit results (1..MaxSearch) in the order of the search,
 // with what a list needs: state, review decision, conflicts, checks and the
-// people involved. It is one GraphQL request.
-func (c *Client) SearchPullRequests(ctx context.Context, host, token, query string, limit int) ([]PullSummary, error) {
+// people involved, and how many match in all. It is one GraphQL request.
+func (c *Client) SearchPulls(ctx context.Context, host, token, query string, limit int) (PullSearch, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return nil, errors.New("github: empty search")
+		return PullSearch{}, errors.New("github: empty search")
 	}
 	if limit < 1 || limit > MaxSearch {
 		limit = MaxSearch
@@ -255,7 +340,8 @@ func (c *Client) SearchPullRequests(ctx context.Context, host, token, query stri
 	var out struct {
 		Data struct {
 			Search struct {
-				Nodes []gqlPull `json:"nodes"`
+				IssueCount int       `json:"issueCount"`
+				Nodes      []gqlPull `json:"nodes"`
 			} `json:"search"`
 		} `json:"data"`
 		Errors []struct {
@@ -264,7 +350,7 @@ func (c *Client) SearchPullRequests(ctx context.Context, host, token, query stri
 		} `json:"errors"`
 	}
 	if _, err := c.doURL(ctx, http.MethodPost, graphqlURL(c.base(host)), token, in, &out); err != nil {
-		return nil, err
+		return PullSearch{}, err
 	}
 	pulls := make([]PullSummary, 0, len(out.Data.Search.Nodes))
 	for _, n := range out.Data.Search.Nodes {
@@ -283,7 +369,20 @@ func (c *Client) SearchPullRequests(ctx context.Context, host, token, query stri
 		case "FORBIDDEN", "INSUFFICIENT_SCOPES":
 			e.Status = http.StatusForbidden
 		}
-		return nil, e
+		return PullSearch{}, e
 	}
-	return pulls, nil
+	total := out.Data.Search.IssueCount
+	if total < len(pulls) {
+		total = len(pulls)
+	}
+	return PullSearch{Items: pulls, Total: total}, nil
+}
+
+// SearchPullRequests is SearchPulls without the total.
+func (c *Client) SearchPullRequests(ctx context.Context, host, token, query string, limit int) ([]PullSummary, error) {
+	found, err := c.SearchPulls(ctx, host, token, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	return found.Items, nil
 }
