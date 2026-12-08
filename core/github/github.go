@@ -222,6 +222,11 @@ func truncate(s string, max int) string {
 // do sends one request. in (if not nil) is the JSON body, out (if not nil)
 // receives the JSON answer. The token never appears in an error.
 func (c *Client) do(ctx context.Context, method, host, token, path string, in, out any) (http.Header, error) {
+	return c.doURL(ctx, method, c.base(host)+path, token, in, out)
+}
+
+// doURL is do for a complete URL.
+func (c *Client) doURL(ctx context.Context, method, target, token string, in, out any) (http.Header, error) {
 	if token == "" {
 		return nil, errors.New("github: no token")
 	}
@@ -233,7 +238,7 @@ func (c *Client) do(ctx context.Context, method, host, token, path string, in, o
 		}
 		body = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base(host)+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
 		return nil, fmt.Errorf("github: %w", err)
 	}

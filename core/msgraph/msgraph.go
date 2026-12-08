@@ -160,7 +160,8 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 // hold one identity per tenant or user. path is relative to the base URL
 // ("/me/chats?$top=5") or a nextLink. body, when not nil, is sent as JSON;
 // out, when not nil, receives the decoded JSON answer (an empty answer such
-// as 204 leaves it untouched).
+// as 204 leaves it untouched). An out of type *[]byte receives the answer as
+// it is, for binary resources such as "/users/{id}/photo/$value".
 //
 // When Graph answers 401 the call is repeated once with token(ctx, true).
 // A 401 on that second attempt is returned as *Error with Status 401: the
@@ -204,7 +205,12 @@ func (c *Client) DoWithToken(ctx context.Context, token, method, path string, bo
 		return fmt.Errorf("msgraph: %s %s: invalid request", method, httpx.RedactURL(u))
 	}
 	req.Header.Set(constants.HeaderAuthorization, "Bearer "+token)
-	req.Header.Set(constants.HeaderAccept, "application/json")
+	rawOut, binary := out.(*[]byte)
+	if binary {
+		req.Header.Set(constants.HeaderAccept, "*/*")
+	} else {
+		req.Header.Set(constants.HeaderAccept, "application/json")
+	}
 	if body != nil {
 		req.Header.Set(constants.HeaderContentType, "application/json")
 	}
@@ -239,6 +245,10 @@ func (c *Client) DoWithToken(ctx context.Context, token, method, path string, bo
 			ge.Code, ge.Message = env.Error.Code, env.Error.Message
 		}
 		return ge
+	}
+	if binary {
+		*rawOut = raw
+		return nil
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {

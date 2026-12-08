@@ -244,3 +244,19 @@ func TestPathEscape(t *testing.T) {
 		t.Fatalf("escaped %q", got)
 	}
 }
+
+func TestBinaryAnswer(t *testing.T) {
+	c := client(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Accept") != "*/*" {
+			t.Errorf("Accept %q", r.Header.Get("Accept"))
+		}
+		return answer(200, "\xff\xd8\xff\x00"), nil
+	}, Options{BaseURL: "https://graph.example/v1.0"})
+	var photo []byte
+	if err := c.DoWithToken(context.Background(), "tok", http.MethodGet, "/users/a/photo/$value", nil, &photo); err != nil {
+		t.Fatal(err)
+	}
+	if len(photo) != 4 || photo[0] != 0xff {
+		t.Fatalf("photo %v", photo)
+	}
+}
