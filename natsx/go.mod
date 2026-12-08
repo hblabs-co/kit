@@ -20,6 +20,6 @@ require (
 	golang.org/x/sys v0.44.0 // indirect
 )
 
-require github.com/hblabs-co/kit/core v0.2.0
+require github.com/hblabs-co/kit/core v0.8.0
 
 replace github.com/hblabs-co/kit/core => ../core
