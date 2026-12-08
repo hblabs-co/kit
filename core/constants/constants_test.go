@@ -74,8 +74,12 @@ func TestNamingConventions(t *testing.T) {
 			if !strings.HasPrefix(value, "/") {
 				t.Errorf("%s = %q: paths start with /", name, value)
 			}
+		case strings.HasPrefix(name, "ContentType"):
+			if !strings.Contains(value, "/") || value != strings.ToLower(value) {
+				t.Errorf("%s = %q is not a lower-case media type", name, value)
+			}
 		default:
-			t.Errorf("%s: unknown kind of constant; this package only holds Env*, Header*, Cookie* and Path* names", name)
+			t.Errorf("%s: unknown kind of constant; this package only holds Env*, Header*, Cookie*, Path* and ContentType* names", name)
 		}
 	}
 }

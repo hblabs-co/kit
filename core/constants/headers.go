@@ -89,6 +89,10 @@ const (
 	HeaderConnection    = "Connection"
 	HeaderRetryAfter    = "Retry-After"
 
+	// HeaderLocation is the target of a redirect or the URL of a
+	// created resource.
+	HeaderLocation = "Location"
+
 	// HeaderAllow lists the methods a 405 response accepts.
 	HeaderAllow = "Allow"
 
@@ -111,4 +115,11 @@ const (
 	HeaderPermissionsPolicy               = "Permissions-Policy"
 	HeaderXContentTypeOptions             = "X-Content-Type-Options"
 	HeaderXFrameOptions                   = "X-Frame-Options"
+)
+
+// Request headers that carry credentials.
+const (
+	// HeaderAuthorization carries "Bearer <token>" (or another scheme).
+	// Read it with httpx.BearerToken. Never log its value.
+	HeaderAuthorization = "Authorization"
 )
