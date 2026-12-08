@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -144,6 +145,48 @@ func handleVersionArg(w io.Writer, service string, args []string) bool {
 	case "version", "-v", "--version":
 		fmt.Fprintln(w, service, VersionOr(DevVersion))
 		return true
+	}
+	return false
+}
+
+// VersionLess compares dotted versions ("v1.4.0" < "1.10"). A version it
+// cannot read is never "less": so an unstamped build
+// (DevVersion) is not flagged as outdated.
+func VersionLess(v, min string) bool {
+	parse := func(s string) ([]int, bool) {
+		s = strings.TrimPrefix(strings.TrimSpace(s), "v")
+		if i := strings.IndexAny(s, "-+"); i >= 0 {
+			s = s[:i]
+		}
+		if s == "" {
+			return nil, false
+		}
+		var out []int
+		for _, p := range strings.Split(s, ".") {
+			n, err := strconv.Atoi(p)
+			if err != nil {
+				return nil, false
+			}
+			out = append(out, n)
+		}
+		return out, true
+	}
+	a, ok1 := parse(v)
+	b, ok2 := parse(min)
+	if !ok1 || !ok2 {
+		return false
+	}
+	for i := 0; i < len(a) || i < len(b); i++ {
+		var x, y int
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x != y {
+			return x < y
+		}
 	}
 	return false
 }

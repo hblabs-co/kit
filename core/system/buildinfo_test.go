@@ -60,3 +60,25 @@ func TestHandleVersionArg(t *testing.T) {
 		t.Fatalf("unstamped binary printed %q", got)
 	}
 }
+
+func TestVersionLess(t *testing.T) {
+	for _, c := range []struct {
+		v, min string
+		want   bool
+	}{
+		{"1.4.0", "1.10", true},
+		{"v1.10.0", "1.4", false},
+		{"1.2", "1.2.0", false},
+		{"1.2.0", "1.2.1", true},
+		{"2.0.0-rc1", "2.0.0", false},
+		{"0.9.9+build5", "1", true},
+		{"", "1.0.0", false},
+		{DevVersion, "1.0.0", false},
+		{"1.0.0", "", false},
+		{"1.x", "2", false},
+	} {
+		if got := VersionLess(c.v, c.min); got != c.want {
+			t.Errorf("VersionLess(%q, %q) = %v, want %v", c.v, c.min, got, c.want)
+		}
+	}
+}
