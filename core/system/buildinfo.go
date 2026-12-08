@@ -1,6 +1,8 @@
 package system
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -91,4 +93,57 @@ func BuildInfo() string {
 	default:
 		return bi.TimePretty
 	}
+}
+
+// DevVersion is what VersionOr callers and HandleVersionArg show
+// for a binary nobody stamped (plain `go build`, `go run`).
+const DevVersion = "dev"
+
+// Version returns the build version and works before Boot: the
+// ldflags target (buildVersion) first, then HB_BUILD_VERSION.
+// After Boot it equals ReadBuildInfo().Version unless the service
+// overrode the stamp with the BuildVersion option. Returns "" for
+// an unstamped binary. An HB_BUILD_VERSION that only lives in a
+// .env file is not visible before Boot has loaded that file.
+func Version() string {
+	if v := strings.TrimSpace(buildVersion); v != "" {
+		return v
+	}
+	return strings.TrimSpace(os.Getenv(constants.EnvBuildVersion))
+}
+
+// VersionOr is Version with a fallback for unstamped binaries,
+// for callers that report the version to another system and do
+// not want an empty field: system.VersionOr(system.DevVersion).
+func VersionOr(fallback string) string {
+	if v := Version(); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// HandleVersionArg implements the `version` subcommand: when the
+// first command-line argument is "version", "-v" or "--version"
+// it prints "<service> <version>" to stdout and returns true, so
+// main can return before Boot:
+//
+//	if system.HandleVersionArg(serviceName) {
+//		return
+//	}
+//
+// An unstamped binary prints DevVersion.
+func HandleVersionArg(service string) bool {
+	return handleVersionArg(os.Stdout, service, os.Args)
+}
+
+func handleVersionArg(w io.Writer, service string, args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	switch args[1] {
+	case "version", "-v", "--version":
+		fmt.Fprintln(w, service, VersionOr(DevVersion))
+		return true
+	}
+	return false
 }

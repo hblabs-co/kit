@@ -35,7 +35,7 @@ tied to a data model. Those stay in the app.
 ## Using a module
 
 ```sh
-go get github.com/hblabs-co/kit/core@v0.6.0
+go get github.com/hblabs-co/kit/core@v0.7.0
 go get github.com/hblabs-co/kit/web@v0.7.0
 go mod tidy
 ```
@@ -54,6 +54,22 @@ The build-info ldflags target is `github.com/hblabs-co/kit/core/system`:
 ```sh
 go build -ldflags "-X github.com/hblabs-co/kit/core/system.buildVersion=v1.2.3 \
                    -X github.com/hblabs-co/kit/core/system.buildTime=2026-11-21T10:00:00Z" .
+```
+
+With that, `main` needs no version variable of its own. `system.Version()`
+reads the stamp (ldflags, then `HB_BUILD_VERSION`) and also works before
+`Boot`; `system.VersionOr(system.DevVersion)` gives unstamped binaries a
+fallback; `system.HandleVersionArg(serviceName)` is the `version` / `-v` /
+`--version` subcommand:
+
+```go
+func main() {
+	if system.HandleVersionArg(serviceName) {
+		return
+	}
+	ctx := system.Boot(system.BootOptions(serviceName))
+	…
+}
 ```
 
 The modules are public: `go get`, CI and Docker builds need no credentials.
@@ -412,7 +428,7 @@ Current versions:
 
 | Module | Version |
 |---|---|
-| `core` | `v0.6.0` |
+| `core` | `v0.7.0` |
 | `web` | `v0.7.0` |
 | `natsx` | `v0.3.0` |
 | `mongo` | `v0.2.0` |
