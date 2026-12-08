@@ -67,3 +67,29 @@ func TestUpdateIsAtomic(t *testing.T) {
 		t.Fatalf("lost updates: %d", j.Attempts)
 	}
 }
+
+func TestFaultyWrapper(t *testing.T) {
+	boom := errors.New("store down")
+	st := &storetest.Faulty{Store: New()}
+	ctx := context.Background()
+	if err := st.Put(ctx, storetest.ColJobs, "j", storetest.Job{ID: "j"}); err != nil {
+		t.Fatal(err)
+	}
+	st.Fail = func(op, col string) error {
+		if op == storetest.OpDelete && col == storetest.ColJobs {
+			return boom
+		}
+		return nil
+	}
+	if err := st.Delete(ctx, storetest.ColJobs, "j"); !errors.Is(err, boom) {
+		t.Fatalf("Delete: %v", err)
+	}
+	var j storetest.Job
+	if err := st.Get(ctx, storetest.ColJobs, "j", &j); err != nil {
+		t.Fatalf("the failed delete removed the document: %v", err)
+	}
+	st.Fail = nil
+	if err := st.Delete(ctx, storetest.ColJobs, "j"); err != nil {
+		t.Fatal(err)
+	}
+}
