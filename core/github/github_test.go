@@ -56,6 +56,7 @@ type fake struct {
 	comments []string
 	reviews  []map[string]string
 	pages    []string
+	repos    int // how many repositories /user/repos lists
 }
 
 func newFake(t *testing.T, files int) (*fake, *Client) {
@@ -79,6 +80,26 @@ func newFake(t *testing.T, files int) (*fake, *Client) {
 		w.Header().Set("X-OAuth-Scopes", "repo, read:org")
 		w.Header().Set("GitHub-Authentication-Token-Expiration", "2027-03-01 10:00:00 UTC")
 		_, _ = w.Write([]byte(`{"id": 5, "login": "reviewer"}`))
+	}))
+	mux.HandleFunc("GET /user/repos", authed(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("sort") != "pushed" || q.Get("direction") != "desc" {
+			w.WriteHeader(400)
+			return
+		}
+		page, _ := strconv.Atoi(q.Get("page"))
+		per, _ := strconv.Atoi(q.Get("per_page"))
+		out := []map[string]any{}
+		for i := (page - 1) * per; i < page*per && i < f.repos; i++ {
+			out = append(out, map[string]any{
+				"name": fmt.Sprintf("repo%03d", i), "owner": map[string]string{"login": "acme"},
+				"private": i%2 == 0, "archived": i == 1, "pushed_at": "2026-05-01T10:00:00Z",
+			})
+		}
+		if page == 2 && f.repos > per { // pushed between two pages: listed again
+			out = append(out, map[string]any{"name": "repo000", "owner": map[string]string{"login": "Acme"}})
+		}
+		_ = json.NewEncoder(w).Encode(out)
 	}))
 	mux.HandleFunc("GET /repos/acme/app/pulls/7", authed(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -369,5 +390,36 @@ func TestRateLimitedByRetryAfter(t *testing.T) {
 		if !errors.As(err, &ge) || ge.Status != st || !ge.RateLimited || ge.Permanent() {
 			t.Fatalf("%d: %v", st, err)
 		}
+	}
+}
+
+func TestRepositories(t *testing.T) {
+	f, c := newFake(t, 0)
+	f.repos = 3
+	got, err := c.Repositories(context.Background(), "github.com", goodToken, 0)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if got[0].FullName() != "acme/repo000" || !got[0].Private || got[0].Archived || got[0].PushedAt.IsZero() || !got[1].Archived || got[1].Private {
+		t.Fatalf("%+v", got[:2])
+	}
+
+	// Paged, and a repository listed twice counts once.
+	f.repos = 150
+	got, err = c.Repositories(context.Background(), "github.com", goodToken, 0)
+	if err != nil || len(got) != 150 {
+		t.Fatalf("%v, %d repositories", err, len(got))
+	}
+	// The limit stops the paging.
+	f.repos = 500
+	if got, err = c.Repositories(context.Background(), "github.com", goodToken, 120); err != nil || len(got) != 120 {
+		t.Fatalf("%v, %d repositories, want 120", err, len(got))
+	}
+	if got, err = c.Repositories(context.Background(), "github.com", goodToken, 9999); err != nil || len(got) != MaxRepositories {
+		t.Fatalf("%v, %d repositories, want the cap", err, len(got))
+	}
+	// A refused token is an error with its status.
+	if _, err = c.Repositories(context.Background(), "github.com", "wrong", 0); StatusOf(err) != 401 {
+		t.Fatalf("err %v, want 401", err)
 	}
 }
