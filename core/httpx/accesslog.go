@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"bufio"
 	"context"
 	"net"
 	"net/http"
@@ -466,6 +467,20 @@ func (s *statusRecorder) Flush() {
 	if f, ok := s.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
+}
+
+// Unwrap lets http.ResponseController (deadlines) and WebSocket libraries
+// reach the server's own writer through the recorder.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// Hijack forwards to the underlying ResponseWriter, so a handler behind
+// this middleware can take over the connection (WebSocket upgrade). The
+// recorded status of a hijacked request stays at its default.
+func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if h, ok := s.ResponseWriter.(http.Hijacker); ok {
+		return h.Hijack()
+	}
+	return nil, nil, http.ErrNotSupported
 }
 
 func headerOrDash(r *http.Request, name string) string {
