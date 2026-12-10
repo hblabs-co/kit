@@ -50,13 +50,14 @@ const goodToken = "test-token"
 
 // fake is a small GitHub API: one repo acme/app with PR 7.
 type fake struct {
-	srv      *httptest.Server
-	files    int
-	hosts    []string // hosts the client asked a base URL for
-	comments []string
-	reviews  []map[string]string
-	pages    []string
-	repos    int // how many repositories /user/repos lists
+	srv       *httptest.Server
+	files     int
+	hosts     []string // hosts the client asked a base URL for
+	comments  []string
+	reviews   []map[string]string
+	pages     []string
+	dismissed []string
+	repos     int // how many repositories /user/repos lists
 }
 
 func newFake(t *testing.T, files int) (*fake, *Client) {
@@ -103,8 +104,9 @@ func newFake(t *testing.T, files int) (*fake, *Client) {
 	}))
 	mux.HandleFunc("GET /repos/acme/app/pulls/7", authed(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"number": 7, "title": "Add a thing", "state": "open", "html_url": "https://git.example.test/acme/app/pull/7",
-			"user": map[string]string{"login": "author"}, "head": map[string]string{"sha": "abc123"}, "base": map[string]string{"ref": "main"},
+			"number": 7, "title": "Add a thing", "state": "open", "draft": true, "html_url": "https://git.example.test/acme/app/pull/7",
+			"labels": []map[string]string{{"name": "🤖 review:ai"}, {"name": "backend"}},
+			"user":   map[string]string{"login": "author"}, "head": map[string]string{"sha": "abc123"}, "base": map[string]string{"ref": "main"},
 		})
 	}))
 	mux.HandleFunc("GET /repos/acme/app/pulls/7/files", authed(func(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +139,17 @@ func newFake(t *testing.T, files int) (*fake, *Client) {
 		}
 		f.reviews = append(f.reviews, in)
 		_, _ = w.Write([]byte(`{"html_url":"https://git.example.test/acme/app/pull/7#pullrequestreview-1"}`))
+	}))
+	mux.HandleFunc("PUT /repos/acme/app/pulls/7/reviews/{id}/dismissals", authed(func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if r.PathValue("id") != "12" {
+			w.WriteHeader(403)
+			_, _ = w.Write([]byte(`{"message":"Resource not accessible by personal access token"}`))
+			return
+		}
+		f.dismissed = append(f.dismissed, in["event"]+": "+in["message"])
+		_, _ = w.Write([]byte(`{"id":12,"state":"DISMISSED"}`))
 	}))
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)
@@ -189,6 +202,9 @@ func TestPullRequestAndFiles(t *testing.T) {
 	}
 	if pr.HeadSHA != "abc123" || pr.BaseRef != "main" || pr.Title != "Add a thing" || pr.Author != "author" || pr.State != "open" {
 		t.Fatalf("%+v", pr)
+	}
+	if !pr.Draft || len(pr.Labels) != 2 || pr.Labels[0] != "🤖 review:ai" || pr.Labels[1] != "backend" {
+		t.Fatalf("draft and labels: %+v", pr)
 	}
 	files, err := c.ChangedFiles(ctx, "h.test", goodToken, "acme", "app", 7)
 	if err != nil {
@@ -421,5 +437,32 @@ func TestRepositories(t *testing.T) {
 	// A refused token is an error with its status.
 	if _, err = c.Repositories(context.Background(), "github.com", "wrong", 0); StatusOf(err) != 401 {
 		t.Fatalf("err %v, want 401", err)
+	}
+}
+
+func TestDismissReview(t *testing.T) {
+	f, c := newFake(t, 0)
+	ctx := context.Background()
+	id, ok := ReviewID("https://git.example.test/acme/app/pull/7#pullrequestreview-12")
+	if !ok || id != 12 {
+		t.Fatalf("review id = %d, %v", id, ok)
+	}
+	for _, bad := range []string{"", "https://git.example.test/acme/app/pull/7", "x#pullrequestreview-", "x#pullrequestreview-abc", "x#issuecomment-3"} {
+		if _, ok := ReviewID(bad); ok {
+			t.Fatalf("%q has no review id", bad)
+		}
+	}
+	if err := c.DismissReview(ctx, "h.test", goodToken, "acme", "app", 7, id, "the tier changed"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.dismissed) != 1 || f.dismissed[0] != "DISMISS: the tier changed" {
+		t.Fatalf("dismissed = %v", f.dismissed)
+	}
+	var ge *Error
+	if err := c.DismissReview(ctx, "h.test", goodToken, "acme", "app", 7, 13, "no"); !errors.As(err, &ge) || ge.Status != 403 {
+		t.Fatalf("refused dismissal = %v", err)
+	}
+	if err := c.DismissReview(ctx, "h.test", goodToken, "acme", "app", 7, 0, "no"); err == nil {
+		t.Fatal("a dismissal without a review id went out")
 	}
 }

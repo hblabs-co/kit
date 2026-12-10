@@ -338,7 +338,9 @@ type PR struct {
 	Author  string
 	State   string // "open" | "closed"
 	Merged  bool
-	URL     string // the web page of the pull request
+	Draft   bool
+	Labels  []string // label names, as the host spells them
+	URL     string   // the web page of the pull request
 }
 
 func repoPath(owner, repo string) string {
@@ -352,8 +354,12 @@ func (c *Client) PullRequest(ctx context.Context, host, token, owner, repo strin
 		Title   string `json:"title"`
 		State   string `json:"state"`
 		Merged  bool   `json:"merged"`
+		Draft   bool   `json:"draft"`
 		HTMLURL string `json:"html_url"`
-		User    struct {
+		Labels  []struct {
+			Name string `json:"name"`
+		} `json:"labels"`
+		User struct {
 			Login string `json:"login"`
 		} `json:"user"`
 		Head struct {
@@ -366,10 +372,16 @@ func (c *Client) PullRequest(ctx context.Context, host, token, owner, repo strin
 	if _, err := c.do(ctx, http.MethodGet, host, token, repoPath(owner, repo)+"/pulls/"+strconv.Itoa(number), nil, &out); err != nil {
 		return PR{}, err
 	}
-	return PR{
+	pr := PR{
 		Number: out.Number, HeadSHA: out.Head.SHA, BaseRef: out.Base.Ref, Title: out.Title,
-		Author: out.User.Login, State: out.State, Merged: out.Merged, URL: out.HTMLURL,
-	}, nil
+		Author: out.User.Login, State: out.State, Merged: out.Merged, Draft: out.Draft, URL: out.HTMLURL,
+	}
+	for _, l := range out.Labels {
+		if l.Name != "" {
+			pr.Labels = append(pr.Labels, l.Name)
+		}
+	}
+	return pr, nil
 }
 
 // ChangedFiles lists the paths a pull request touches, at most MaxFiles.
@@ -429,4 +441,30 @@ func (c *Client) Review(ctx context.Context, host, token, owner, repo string, nu
 		return "", err
 	}
 	return out.HTMLURL, nil
+}
+
+const reviewAnchor = "#pullrequestreview-"
+
+// ReviewID reads the id of a pull request review from the URL Client.Review
+// returned ("…/pull/7#pullrequestreview-12").
+func ReviewID(reviewURL string) (int64, bool) {
+	i := strings.LastIndex(reviewURL, reviewAnchor)
+	if i < 0 {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(reviewURL[i+len(reviewAnchor):], 10, 64)
+	return id, err == nil && id > 0
+}
+
+// DismissReview dismisses a submitted review (an approval or a change
+// request), with the message the host shows in its place. A host answers 403
+// or 422 when the token may not dismiss reviews of that branch or the review
+// is not one that can be dismissed.
+func (c *Client) DismissReview(ctx context.Context, host, token, owner, repo string, number int, reviewID int64, message string) error {
+	if reviewID <= 0 {
+		return errors.New("github: a review id is needed to dismiss a review")
+	}
+	path := fmt.Sprintf("%s/pulls/%d/reviews/%d/dismissals", repoPath(owner, repo), number, reviewID)
+	_, err := c.do(ctx, http.MethodPut, host, token, path, map[string]string{"message": message, "event": "DISMISS"}, nil)
+	return err
 }
