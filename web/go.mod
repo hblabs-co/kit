@@ -40,7 +40,7 @@ require (
 	github.com/andybalholm/brotli v1.2.6
 	github.com/gen2brain/webp v0.6.4
 	github.com/go-webauthn/webauthn v0.18.2
-	github.com/hblabs-co/kit/core v0.6.0
+	github.com/hblabs-co/kit/core v0.16.0
 	golang.org/x/crypto v0.61.0
 )
 
