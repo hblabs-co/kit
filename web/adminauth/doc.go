@@ -18,6 +18,59 @@
 //     valid session and puts the Session into the request context
 //     (Subject, FromContext).
 //
+// Accounts with a password and passkeys, for sites that cannot rely
+// on mail (all of them keep the email address as the session
+// subject):
+//
+//   - Users: where accounts live (User: password hash, passkeys, a
+//     pending setup link). FileUsers keeps one JSON file per account
+//     in a directory (0600, atomic replace).
+//   - HashPassword / VerifyPassword: argon2id (OWASP parameters, at
+//     most MaxConcurrentHashes at once), PHC string format, constant
+//     time comparison; CheckPassword is the length policy.
+//   - PasswordLogin: the login form's POST. One answer for every
+//     failure (unknown address, not allowed, wrong password), a dummy
+//     hash for unknown accounts so timing matches, Limiter per IP and
+//     per address.
+//   - Passkeys: WebAuthn with discoverable credentials (go-webauthn).
+//     Stateless ceremonies: a signed, single-use (NonceStore) state
+//     travels with the options. RPID and Origin are configured, never
+//     taken from the request. uikit's js/public/passkey.js is the
+//     browser half; passkeytest is a software authenticator for tests.
+//   - SetupLinks: one-time links (7 days) that someone signed in
+//     creates for an allowed address and hands over by any channel;
+//     the person behind it sets a password or registers a passkey.
+//     Single use, one pending per account, revocable, only a hash of
+//     the nonce stored.
+//
+// Accounts (sketch, next to the secret link):
+//
+//	users, _ := adminauth.NewFileUsers(filepath.Join(dataDir, "auth", "users"))
+//	allow := func(ctx context.Context, email string) bool { return slices.Contains(admins, email) }
+//	mux.Handle("POST /login", &adminauth.PasswordLogin{
+//	    Sessions: sessions, Users: users, Allow: allow, CSRF: csrfGuard, Limiter: limiter,
+//	    Target: "/admin/", FailURL: "/login?failed=1", LimitURL: "/login?limited=1",
+//	})
+//	pk := &adminauth.Passkeys{
+//	    Sessions: sessions, Users: users, Allow: allow, Nonces: nonces, CSRF: csrfGuard, Limiter: limiter,
+//	    RPID:   adminauth.RPIDFromURL(baseURL),   // "admin.example.com"
+//	    Origin: adminauth.OriginFromURL(baseURL), // "https://admin.example.com"
+//	    Target: "/admin/",
+//	}
+//	mux.Handle("POST /passkey/login/options", pk.LoginOptions())
+//	mux.Handle("POST /passkey/login", pk.Login())
+//	mux.Handle("POST /admin/account/passkeys/options", guard(pk.RegisterOptions())) // the session's account
+//	mux.Handle("POST /admin/account/passkeys", guard(pk.Register()))
+//
+//	setup := &adminauth.SetupLinks{Sessions: sessions, Users: users, Allow: allow, URL: baseURL + "/setup"}
+//	link, exp, err := setup.Create(ctx, "julia@example.com", adminauth.Subject(r)) // show once, hand over
+//
+// The setup page is the site's: Check(token) renders it (a GET must
+// never use the link: messengers fetch previews); its POST calls
+// Use(token, func(u *User) error { return u.SetPassword(pw) }) and
+// then Sessions.Issue. For a passkey instead: BeginRegistration after
+// Check, FinishRegistration, then Use(token, newPasskey.AddTo).
+//
 // Wiring for an admin host (sketch):
 //
 //	sessions, err := adminauth.NewSessions(adminauth.SessionOptions{Key: key}) // key: >= 32 random bytes
