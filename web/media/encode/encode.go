@@ -10,13 +10,13 @@
 //	img, err := encode.Build(p, encode.Source{ID: "events/a/cover", Hash: encode.Hash(raw), OG: true},
 //		recipe, enc, func(name string, data []byte) error { … store data under the media root … })
 //
-// Prepare decodes JPEG, PNG or WebP (HEIC/HEIF are refused with
-// ErrHEIC: no cgo-free decoder fits a small container's memory),
-// enforces Limits (bytes first, then the pixel count from the header,
-// before anything is decoded), applies the EXIF orientation and scales
-// the photo down to the largest width the recipe emits. Only that
-// "master" is kept, so a 40 MP upload never exists as a full-size RGBA
-// image. Decoding drops every metadata block (EXIF, GPS, ICC): the
+// Prepare decodes JPEG, PNG, WebP or HEIC (iPhone photos, decoded in
+// pure Go by github.com/gen2brain/h265 in about the memory of a JPEG of
+// the same size; AVIF is refused), enforces Limits (bytes first, then
+// the pixel count from the header, before anything is decoded),
+// applies the orientation (JPEG EXIF, HEIC irot/imir) and scales the
+// photo down to the largest width the recipe emits. Only that "master"
+// is kept, so a 48 MP upload never exists as a full-size RGBA image. Decoding drops every metadata block (EXIF, GPS, ICC): the
 // derivatives are re-encoded pixels only.
 //
 // Build emits the width ladder (never upscaling), a ~24 px blurred WebP

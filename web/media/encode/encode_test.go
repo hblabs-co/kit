@@ -109,7 +109,8 @@ func TestSniff(t *testing.T) {
 		FormatJPEG: encJPEG(t, photo(2, 2, color.RGBA{A: 255})),
 		FormatPNG:  encPNG(t, photo(2, 2, color.RGBA{A: 255})),
 		FormatWebP: []byte("RIFF\x00\x00\x00\x00WEBPVP8 "),
-		FormatHEIC: []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00"),
+		FormatHEIC: []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"),
+		FormatAVIF: []byte("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"),
 		FormatGIF:  g.Bytes(),
 		"":         []byte("hello world, not an image"),
 	} {
@@ -130,8 +131,16 @@ func TestPrepareLimitsAndFormats(t *testing.T) {
 	if _, err := Prepare(jpg, Limits{MaxPixels: 5000}, 0); err != nil {
 		t.Errorf("at the pixel limit: %v", err)
 	}
-	if _, err := Prepare([]byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"), UploadLimits, 0); !errors.Is(err, ErrHEIC) {
-		t.Errorf("heic: %v", err)
+	if _, err := Prepare([]byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"), UploadLimits, 0); !errors.Is(err, ErrCorrupt) {
+		t.Errorf("heic without images: %v", err)
+	}
+	for _, raw := range [][]byte{
+		[]byte("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"),
+		[]byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), // an MP4 video
+	} {
+		if _, err := Prepare(raw, UploadLimits, 0); !errors.Is(err, ErrUnsupported) {
+			t.Errorf("%q: %v", raw[4:12], err)
+		}
 	}
 	var g bytes.Buffer
 	_ = gif.Encode(&g, photo(2, 2, color.RGBA{A: 255}), nil)

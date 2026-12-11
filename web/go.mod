@@ -38,6 +38,7 @@ require (
 
 require (
 	github.com/andybalholm/brotli v1.2.6
+	github.com/gen2brain/h265 v0.3.2
 	github.com/gen2brain/webp v0.6.4
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/hblabs-co/kit/core v0.16.0
