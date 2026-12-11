@@ -157,6 +157,10 @@ func TestFS_ExposesPublicScripts(t *testing.T) {
 			"is-copied", "window.hbCopy", "navigator.share", "window.hbShare",
 		},
 		"js/public/credits.js": {"[data-hb-year]", "getFullYear", "window.hbCredits"},
+		"js/public/passkey.js": {
+			"[data-hb-passkey-login]", "[data-hb-passkey-register]", "[data-hb-passkey-autofill]",
+			"data-msg-", "isConditionalMediationAvailable", `"conditional"`, "hbl_csrf", "window.hbPasskey",
+		},
 		"js/public/icon-picker.js": {
 			"input[data-hb-icon-picker]", "data-index", "data-sprite", "icons/lucide-index.json",
 			"icons/lucide-sprite.svg", "showPopover", `"listbox"`, `"combobox"`, "aria-activedescendant",

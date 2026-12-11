@@ -53,6 +53,10 @@
 //     grid in a popover; it lazily loads icons/lucide-index.json and
 //     draws from icons/lucide-sprite.svg (see lucide.go).
 //
+// js/public/passkey.js is the browser half of adminauth.Passkeys
+// (sign in with a passkey, autofill, add a passkey); its markup
+// contract is in its header comment.
+//
 // Icon motion is CSS only: css/icon-motion.css animates the parts of
 // an inline icon wrapped in `[data-hb-icon-motion="<name>"]` (or
 // rendered by MotionIcon), idle and stronger while an ancestor marked
