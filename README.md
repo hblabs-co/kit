@@ -37,7 +37,7 @@ tied to a data model. Those stay in the app.
 
 ```sh
 go get github.com/hblabs-co/kit/core@v0.16.0
-go get github.com/hblabs-co/kit/web@v0.8.0
+go get github.com/hblabs-co/kit/web@v0.8.1
 go mod tidy
 ```
 
@@ -430,7 +430,7 @@ Current versions:
 | Module | Version |
 |---|---|
 | `core` | `v0.16.0` |
-| `web` | `v0.8.0` |
+| `web` | `v0.8.1` |
 | `natsx` | `v0.4.0` |
 | `mongo` | `v0.3.0` |
 | `objectstore` | `v0.3.0` |
